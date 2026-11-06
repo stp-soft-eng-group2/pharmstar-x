@@ -8,6 +8,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import SimpleTestCase, override_settings
 from pgx_search_app.services import variant_validator as validator
+from requests.exceptions import ConnectionError
 
 
 class VariantValidatorServiceTests(SimpleTestCase):
@@ -174,3 +175,28 @@ class ValidateVariantsCommandTests(SimpleTestCase):
                 "--variant=NM_000088.3:c.589G>T",
                 stdout=io.StringIO(),
             )
+
+    @override_settings(
+        VARIANT_VALIDATOR_EMAIL="validator@example.com",
+        VARIANT_VALIDATOR_PASSWORD="secret-password",
+    )
+    @patch(
+        "pgx_search_app.management.commands.validate_variants.validate_variants",
+        side_effect=ConnectionError(
+            "HTTPSConnectionPool(host='shaipup.com'): Name or service not known"
+        ),
+    )
+    def test_reports_sanitized_network_error_details(self, _validate):
+        with self.assertRaises(CommandError) as raised:
+            call_command(
+                "validate_variants",
+                "--variant=NM_000088.3:c.589G>T",
+                "--genome-build=GRCh38",
+                stdout=io.StringIO(),
+            )
+
+        message = str(raised.exception)
+        self.assertIn("ConnectionError", message)
+        self.assertIn("shaipup.com", message)
+        self.assertNotIn("secret-password", message)
+        self.assertNotIn("validator@example.com", message)

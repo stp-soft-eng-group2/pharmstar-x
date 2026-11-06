@@ -1,7 +1,9 @@
 import json
+import re
 import sys
 from contextlib import nullcontext
 
+from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from pgx_search_app.services.variant_validator import (
     VariantValidatorError,
@@ -70,6 +72,21 @@ class Command(BaseCommand):
             raise CommandError(str(error)) from error
         except RequestException as error:
             status = getattr(getattr(error, "response", None), "status_code", None)
-            detail = f" (HTTP {status})" if status else ""
-            raise CommandError(f"VariantValidator request failed{detail}.") from error
+            detail = re.sub(
+                r"(?i)(bearer|basic)\s+\S+",
+                r"\1 [redacted]",
+                str(error),
+            )
+            for secret in (
+                settings.VARIANT_VALIDATOR_EMAIL,
+                settings.VARIANT_VALIDATOR_PASSWORD,
+            ):
+                if secret:
+                    detail = detail.replace(secret, "[redacted]")
+            error_type = type(error).__name__
+            status_detail = f", HTTP {status}" if status else ""
+            message = f"VariantValidator request failed ({error_type}{status_detail})"
+            if detail:
+                message += f": {detail}"
+            raise CommandError(message) from error
         self.stdout.write(json.dumps(results, indent=2, sort_keys=True))
