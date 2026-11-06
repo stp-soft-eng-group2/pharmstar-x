@@ -122,6 +122,17 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 
+CACHES = {
+    "default": {
+        "BACKEND": "diskcache.DjangoCache",
+        "LOCATION": str(BASE_DIR / ".cache" / "django"),
+        "TIMEOUT": 300,
+        "OPTIONS": {
+            "size_limit": 512 * 1024 * 1024,
+        },
+    },
+}
+
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
