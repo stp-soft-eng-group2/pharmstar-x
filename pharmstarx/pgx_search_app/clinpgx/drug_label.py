@@ -14,7 +14,7 @@ It outputs a summary of:
 
 import csv
 import logging
-from tsv_loader import load_tsv
+from .tsv_loader import load_tsv
 
 logger = logging.getLogger(__name__)
 
