@@ -34,6 +34,18 @@ conda activate pharmstarx
 pip install .
 ```
 
+### Run tests
+
+From the repository root, install the project and run the test suite from the Django project directory:
+
+```bash
+cd pharmstarx
+python -m pip install -e .
+python -m pytest
+```
+
+Pytest runs the root-level `tests/` suite and enforces at least 81% coverage of application source code.
+
 
 are these needed?
 python manage.py migrate

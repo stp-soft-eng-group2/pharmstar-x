@@ -25,10 +25,10 @@ A summary annotation for input variant and drug associated information such as:
 flow of functions
 """
 
-from gene_drug_relationship import get_relationship
-from drug_label import get_drug_label_information
-from var_drug_summary import (get_summary_annotation , get_allele_summary, search_summary_annotations)
-from drug_guidelines import get_guidelines
+from .gene_drug_relationship import get_relationship
+from .drug_label import get_drug_label_information
+from .var_drug_summary import search_summary_annotations
+from .drug_guidelines import get_guidelines
 import logging
 
 logger = logging.getLogger(__name__)

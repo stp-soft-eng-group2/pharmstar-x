@@ -18,7 +18,7 @@ Output =  summary of annotation in dictinary format
 
 import csv
 import logging
-from tsv_loader import load_tsv
+from .tsv_loader import load_tsv
 logger = logging.getLogger(__name__)
 
 
@@ -35,7 +35,7 @@ def get_summary_annotation(star_allele):
         #load list of dataset
         annotation_records = load_tsv("summary_annotations.tsv")
     except (csv.Error):
-        logger.error(Could not load summary_annotations.tsv)
+        logger.error("Could not load summary_annotations.tsv")
         raise
 
         #empty list to load dict with relevant information
@@ -85,7 +85,7 @@ def get_allele_summary(summary_annotation_list, allele_star):
         #load list of dataset
         allele_summary_records = load_tsv("summary_ann_alleles.tsv")
     except (csv.Error):
-        logger.error(Could not load summary_ann_alleles.tsv)
+        logger.error("Could not load summary_ann_alleles.tsv")
         raise
 
 
@@ -129,7 +129,7 @@ def search_summary_annotations(star_allele):
     
     matches = get_allele_summary(summary_list, allele_star)
     if not matches:
-        logger.warning ("No summary allele annotation for: %s, allele")
+        logger.warning("No summary allele annotation for: %s", star_allele)
         return []
 
     logger.info("Summary Annotations successfully obtained for %s" , star_allele)

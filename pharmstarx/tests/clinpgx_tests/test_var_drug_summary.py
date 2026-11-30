@@ -1,6 +1,13 @@
+import csv
+
 import pytest
 
-from var_drug_summary import get_summary_annotation , get_allele_summary , search_summary_annotations
+from pgx_search_app.clinpgx import var_drug_summary
+from pgx_search_app.clinpgx.var_drug_summary import (
+    get_summary_annotation,
+    get_allele_summary,
+    search_summary_annotations,
+)
 
 #need to use monkeypatch to mock the dependencies in this case the load.tsv
 #use fixture as mock dataset
@@ -62,7 +69,7 @@ def test_return_summary_valid_allele(monkeypatch, sample_summary_dataset):
     
     monkeypatch.setattr(
         #fucntion to replace, pythonfile.function, sample dataset
-        "var_drug_summary.load_tsv", 
+        "pgx_search_app.clinpgx.var_drug_summary.load_tsv", 
         #lambda used to substitute load_tsv function to use dataset
         lambda _:sample_summary_dataset
     )
@@ -79,7 +86,7 @@ def test_return_empty_if_not_allele(monkeypatch, sample_summary_dataset):
 
     monkeypatch.setattr(
     #fucntion to replace, pythonfile.function, sample dataset
-    "var_drug_summary.load_tsv",
+    "pgx_search_app.clinpgx.var_drug_summary.load_tsv",
     #lambda used to substitute load_tsv function to use dataset
     lambda _:sample_summary_dataset
     )
@@ -94,7 +101,7 @@ def test_matching_summary_annotation_id(monkeypatch, sample_summary_dataset, sam
     
     monkeypatch.setattr(
     #function to replace, pythonfile.function, sample dataset
-    "var_drug_summary.load_tsv",
+    "pgx_search_app.clinpgx.var_drug_summary.load_tsv",
     #lambda used to substitute load_tsv function to use dataset
     lambda _:sample_allele_dataset
     )
@@ -109,7 +116,7 @@ def test_exact_allele_match_only(monkeypatch, sample_summary_dataset, sample_all
 
     monkeypatch.setattr(
     #function to replace, pythonfile.function, sample dataset
-    "var_drug_summary.load_tsv",
+    "pgx_search_app.clinpgx.var_drug_summary.load_tsv",
     #lambda used to substitute load_tsv function to use dataset
     lambda _:sample_allele_dataset
     )
@@ -144,4 +151,48 @@ def test_invalid_input_format():
 def test_empty_string_input():
 
     with pytest.raises(ValueError):
-        search_summary_annotations("")   #valueEror?
+        search_summary_annotations("")
+
+
+def test_summary_without_allele_record_returns_empty(monkeypatch):
+    summary_record = {
+        "Gene": "ABC",
+        "Drug(s)": "clopidogrel",
+        "Level of Evidence": "1A",
+        "Phenotype Category": "Toxicity",
+        "Variant/Haplotypes": "ABC*1",
+        "Summary Annotation ID": "123",
+        "Allele Matches": [],
+    }
+    allele_record = {
+        "Summary Annotation ID": "123",
+        "Genotype/Allele": "*2",
+        "Annotation Text": "Normal function",
+    }
+    monkeypatch.setattr(
+        var_drug_summary,
+        "load_tsv",
+        lambda filename: [summary_record] if filename == "summary_annotations.tsv" else [allele_record],
+    )
+
+    assert search_summary_annotations("ABC*1") == []
+
+
+def test_summary_loader_csv_error_is_propagated(monkeypatch):
+    def fail_to_load(_):
+        raise csv.Error("invalid TSV")
+
+    monkeypatch.setattr(var_drug_summary, "load_tsv", fail_to_load)
+
+    with pytest.raises(csv.Error, match="invalid TSV"):
+        get_summary_annotation("ABC*1")
+
+
+def test_allele_loader_csv_error_is_propagated(monkeypatch):
+    def fail_to_load(_):
+        raise csv.Error("invalid TSV")
+
+    monkeypatch.setattr(var_drug_summary, "load_tsv", fail_to_load)
+
+    with pytest.raises(csv.Error, match="invalid TSV"):
+        get_allele_summary([{"Summary Annotation ID": "123"}], "*1")

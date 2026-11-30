@@ -1,7 +1,7 @@
 #following https://setuptools.pypa.io/en/latest/userguide/quickstart.html
 
 #declares build system dependencies. which library
-[build system]
+[build-system]
 requires = ["setuptools"]
 #version?
 build-backend = "setuptools.build_meta"
@@ -15,5 +15,25 @@ dynamic = ["dependencies"]
 
 [tool.setuptools.dynamic]
 dependencies = {file = ["requirements.txt"]}
+
+[tool.setuptools.packages.find]
+include = ["pgx_search_app*", "pharmstarx*"]
+exclude = ["tests*"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "pharmstarx.settings"
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = "--cov=pgx_search_app --cov-branch --cov-report=term-missing --cov-fail-under=81"
+
+[tool.coverage.run]
+source = ["pgx_search_app"]
+omit = ["*/tests/*", "*/test_*.py", "*/tests.py", "*/migrations/*", "*/__init__.py"]
+branch = true
+
+[tool.coverage.report]
+omit = ["*/tests/*", "*/test_*.py", "*/tests.py", "*/migrations/*", "*/__init__.py"]
+fail_under = 81
+show_missing = true
 
 
