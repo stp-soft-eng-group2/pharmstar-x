@@ -1,6 +1,6 @@
 import io
 import pytest
-from tsv_loader import load_tsv
+from pgx_search_app.clinpgx.tsv_loader import load_tsv
 
 
 # check the file returns records

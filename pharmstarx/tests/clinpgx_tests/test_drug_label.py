@@ -1,5 +1,8 @@
+import csv
+
 import pytest
-from drug_label import get_drug_label_information
+from pgx_search_app.clinpgx import drug_label
+from pgx_search_app.clinpgx.drug_label import get_drug_label_information
 
 @pytest.fixture
 def sample_drug_label_dataset():
@@ -35,7 +38,7 @@ def sample_drug_label_dataset():
 def test_happy_path(monkeypatch, sample_drug_label_dataset):
     
     monkeypatch.setattr(
-        "drug_label.load_tsv",
+        "pgx_search_app.clinpgx.drug_label.load_tsv",
         lambda _:sample_drug_label_dataset
     )
 
@@ -51,7 +54,7 @@ def test_happy_path(monkeypatch, sample_drug_label_dataset):
 def test_no_match_results(monkeypatch, sample_drug_label_dataset):
 
     monkeypatch.setattr(
-        "drug_label.load_tsv",
+        "pgx_search_app.clinpgx.drug_label.load_tsv",
         lambda _:sample_drug_label_dataset
     )
     #drug does not match gene
@@ -66,7 +69,7 @@ def test_no_match_results(monkeypatch, sample_drug_label_dataset):
 def test_case_insensitive(monkeypatch, sample_drug_label_dataset):
 
     monkeypatch.setattr(
-        "drug_label.load_tsv",
+        "pgx_search_app.clinpgx.drug_label.load_tsv",
         lambda _:sample_drug_label_dataset
     )
 
@@ -76,7 +79,7 @@ def test_case_insensitive(monkeypatch, sample_drug_label_dataset):
 
 def test_output_structure(monkeypatch, sample_drug_label_dataset):
     monkeypatch.setattr(
-        "drug_label.load_tsv",
+        "pgx_search_app.clinpgx.drug_label.load_tsv",
         lambda _:sample_drug_label_dataset
     )
     
@@ -86,5 +89,15 @@ def test_output_structure(monkeypatch, sample_drug_label_dataset):
     assert "Name" in test_result[0]
     assert "Source" in test_result[0]
     assert "Testing Level" in test_result[0]
+
+
+def test_csv_error_is_propagated(monkeypatch):
+    def fail_to_load(_):
+        raise csv.Error("invalid TSV")
+
+    monkeypatch.setattr(drug_label, "load_tsv", fail_to_load)
+
+    with pytest.raises(csv.Error, match="invalid TSV"):
+        get_drug_label_information("clopidogrel", "ABC")
 
 

@@ -1,5 +1,8 @@
+import csv
+
 import pytest
-from gene_drug_relationship import get_relationship
+from pgx_search_app.clinpgx import gene_drug_relationship
+from pgx_search_app.clinpgx.gene_drug_relationship import get_relationship
 
 #using monkeypatch to replace load_tsv function with fixture dataset
 @pytest.fixture
@@ -29,7 +32,7 @@ def sample_relationship_dataset():
 def test_happy_path(monkeypatch, sample_relationship_dataset):
     #act in place of load_tsv function
     monkeypatch.setattr(
-        "gene_drug_relationship.load_tsv",
+        "pgx_search_app.clinpgx.gene_drug_relationship.load_tsv",
         lambda _:sample_relationship_dataset
     )
 
@@ -44,7 +47,7 @@ def test_happy_path(monkeypatch, sample_relationship_dataset):
 def test_no_match_results(monkeypatch, sample_relationship_dataset):
 
     monkeypatch.setattr(
-        "gene_drug_relationship.load_tsv",
+        "pgx_search_app.clinpgx.gene_drug_relationship.load_tsv",
         lambda _:sample_relationship_dataset
     )
     #drug does not match gene
@@ -59,7 +62,7 @@ def test_no_match_results(monkeypatch, sample_relationship_dataset):
 def test_case_insensitive(monkeypatch, sample_relationship_dataset):
 
     monkeypatch.setattr(
-        "gene_drug_relationship.load_tsv",
+        "pgx_search_app.clinpgx.gene_drug_relationship.load_tsv",
         lambda _:sample_relationship_dataset
     )
 
@@ -72,7 +75,7 @@ def test_no_guideline(monkeypatch, sample_relationship_dataset):
     
     # match successful but no guideline
     monkeypatch.setattr(
-        "gene_drug_relationship.load_tsv",
+        "pgx_search_app.clinpgx.gene_drug_relationship.load_tsv",
         lambda _:sample_relationship_dataset
     )
     
@@ -81,11 +84,27 @@ def test_no_guideline(monkeypatch, sample_relationship_dataset):
     assert test_result == []
 
 
+def test_empty_relationship_file_returns_empty(monkeypatch):
+    monkeypatch.setattr(gene_drug_relationship, "load_tsv", lambda _: [])
+
+    assert get_relationship("clopidogrel", "ABC") == []
+
+
+def test_csv_error_is_propagated(monkeypatch):
+    def fail_to_load(_):
+        raise csv.Error("invalid TSV")
+
+    monkeypatch.setattr(gene_drug_relationship, "load_tsv", fail_to_load)
+
+    with pytest.raises(csv.Error, match="invalid TSV"):
+        get_relationship("clopidogrel", "ABC")
+
+
 
 def test_output_structure(monkeypatch, sample_relationship_dataset):
     
     monkeypatch.setattr(
-        "gene_drug_relationship.load_tsv",
+        "pgx_search_app.clinpgx.gene_drug_relationship.load_tsv",
         lambda _:sample_relationship_dataset
     )
     

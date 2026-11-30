@@ -6,7 +6,7 @@ The drug/chemical ID is used to find guideline information and link
 """
 import logging
 import csv
-from tsv_loader import load_tsv
+from .tsv_loader import load_tsv
 
 logger = logging.getLogger(__name__)
 
