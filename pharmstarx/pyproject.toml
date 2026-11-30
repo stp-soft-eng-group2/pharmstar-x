@@ -24,7 +24,7 @@ exclude = ["tests*"]
 DJANGO_SETTINGS_MODULE = "pharmstarx.settings"
 testpaths = ["tests"]
 python_files = ["test_*.py"]
-addopts = "--cov=pgx_search_app --cov-branch --cov-report=term-missing --cov-fail-under=81"
+addopts = "--cov=pgx_search_app --cov-branch --cov-report=term-missing --cov-report=html --cov-fail-under=81"
 
 [tool.coverage.run]
 source = ["pgx_search_app"]
