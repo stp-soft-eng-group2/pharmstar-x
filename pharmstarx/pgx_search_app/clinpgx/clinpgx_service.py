@@ -102,5 +102,3 @@ def get_clinpgx_data(star_allele):
     logger.info("Successfully created ClinPGX dictionary for star allele %s", star_allele,)
 
     return output
-    
-
