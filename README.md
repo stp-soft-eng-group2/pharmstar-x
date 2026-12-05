@@ -60,6 +60,18 @@ python -m pytest
 
 Pytest runs the root-level `tests/` suite and enforces at least 81% coverage of application source code.
 
+### Exit Application
+
+```bash
+Ctrl + C 
+```
+### Deactivate Conda Environment
+
+```bash
+conda deactivate
+```
+
+
 
 ## Running with Docker 
 
@@ -118,4 +130,4 @@ To exit application with Docker, on your teminal:
 Ctrl + C 
 ```
 
-#want to ask if 
+## Guide on using the application
