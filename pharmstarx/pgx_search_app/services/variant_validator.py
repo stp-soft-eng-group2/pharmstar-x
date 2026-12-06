@@ -13,14 +13,14 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "pharmstarx.settings")
 from django.conf import settings
 from django.core.cache import cache
 
-# --- Configuration ---
+# Configuration
 EMAIL = settings.VARIANT_VALIDATOR_EMAIL
 PASSWORD = settings.VARIANT_VALIDATOR_PASSWORD
 
 VARIANT_VALIDATOR_URL = "https://shaipup.com/market/shaip/variantvalidator?owner=VariantValidator&shaip=rest-variantvalidator2"
 TOKEN_URL = "https://shaipup.com/market/token"
 REFRESH_URL = "https://shaipup.com/market/refreshtoken"
-REQUEST_TIMEOUT = 30
+RETRYABLE_STATUS_CODES = {429, 502, 503, 504}
 TOKEN_REFRESH_MARGIN = 60
 AUTH_CACHE_KEY = "variant-validator:auth:v1"
 AUTH_LOCK_KEY = "variant-validator:auth-lock:v1"
@@ -42,13 +42,46 @@ def _token_expiry(token):
         return time.time() + 3600
 
 
+def _request_timeout():
+    """(connect, read) timeout in seconds for every VariantValidator request."""
+    return (
+        float(getattr(settings, "VARIANT_VALIDATOR_CONNECT_TIMEOUT", 5)),
+        float(getattr(settings, "VARIANT_VALIDATOR_READ_TIMEOUT", 45)),
+    )
+
+
+def _post_with_retry(url, **kwargs):
+    """POST, retrying transient failures (timeouts, connection errors, 429/5xx).
+
+    The VariantValidator POST only reads data, so repeating it is safe. Other
+    HTTP errors, including 401/403, are raised at once so the caller can
+    refresh credentials.
+    """
+    max_retries = max(0, int(getattr(settings, "VARIANT_VALIDATOR_MAX_RETRIES", 1)))
+    backoff = max(0.0, float(getattr(settings, "VARIANT_VALIDATOR_RETRY_BACKOFF", 2)))
+    
+    for attempt in range(max_retries + 1):
+        try:
+            response = requests.post(url, timeout=_request_timeout(), **kwargs)
+            response.raise_for_status()
+            return response
+        except (requests.Timeout, requests.ConnectionError):
+            if attempt == max_retries:
+                raise
+        except requests.HTTPError as error:
+            status = getattr(error.response, "status_code", None)
+            if status not in RETRYABLE_STATUS_CODES or attempt == max_retries:
+                raise
+        time.sleep(backoff * 2**attempt)
+
+
 def get_initial_tokens(email, password):
     """Gets the initial ID Token, Refresh Token, and Session Cookie."""
     credentials = f"{email}:{password}"
     encoded_credentials = base64.b64encode(credentials.encode()).decode()
     headers = {"Authorization": f"Basic {encoded_credentials}"}
 
-    response = requests.get(TOKEN_URL, headers=headers, timeout=REQUEST_TIMEOUT)
+    response = requests.get(TOKEN_URL, headers=headers, timeout=_request_timeout())
     response.raise_for_status()  # Raises an exception for bad responses
 
     id_token = response.headers.get("Authorization", "").replace("Bearer ", "")
@@ -68,7 +101,7 @@ def refresh_id_token(refresh_token, session_cookie):
     cookies = {"session": session_cookie} if session_cookie else None
 
     response = requests.get(
-        REFRESH_URL, headers=headers, cookies=cookies, timeout=REQUEST_TIMEOUT
+        REFRESH_URL, headers=headers, cookies=cookies, timeout=_request_timeout()
     )
     response.raise_for_status()
 
@@ -88,14 +121,12 @@ def call_algorithm_api(id_token, algorithm_url, payload, session_cookie):
     }
     cookies = {"session": session_cookie} if session_cookie else None
 
-    response = requests.post(
+    response = _post_with_retry(
         algorithm_url,
         headers=headers,
         cookies=cookies,
         json=payload,
-        timeout=REQUEST_TIMEOUT,
     )
-    response.raise_for_status()
     return response.json()
 
 
@@ -165,7 +196,7 @@ def _refresh_auth_state(state):
             if state.get("session_cookie")
             else None
         ),
-        timeout=REQUEST_TIMEOUT,
+        timeout=_request_timeout(),
     )
     response.raise_for_status()
     id_token = response.json().get("userIDToken")
@@ -297,8 +328,9 @@ def validate_variants(variants):
     return [result_by_key[_variant_cache_key(variant)] for variant in normalized]
 
 
-# --- Example Usage ---
-if __name__ == "__main__":
+# Example Usage; ecluded from coverage reports.
+
+if __name__ == "__main__":  # pragma: no cover
     # In a real application, you would store these tokens securely.
     # The ID token expires after 1 hour. The Refresh Token expires after 7 days.
     id_token, refresh_token, session_cookie = get_initial_tokens(

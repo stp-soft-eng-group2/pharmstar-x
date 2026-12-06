@@ -199,3 +199,13 @@ VARIANT_VALIDATOR_MISSING_CACHE_TTL = int(
 VARIANT_VALIDATOR_AUTH_CACHE_TTL = int(
     os.getenv("VARIANT_VALIDATOR_AUTH_CACHE_TTL", 6 * 24 * 60 * 60)
 )
+# Seconds. The API often takes close to 30 s to answer, so the read timeout is
+# longer, and one retry covers slow or failed first requests.
+VARIANT_VALIDATOR_CONNECT_TIMEOUT = float(
+    os.getenv("VARIANT_VALIDATOR_CONNECT_TIMEOUT", 5)
+)
+VARIANT_VALIDATOR_READ_TIMEOUT = float(os.getenv("VARIANT_VALIDATOR_READ_TIMEOUT", 45))
+VARIANT_VALIDATOR_MAX_RETRIES = int(os.getenv("VARIANT_VALIDATOR_MAX_RETRIES", 1))
+VARIANT_VALIDATOR_RETRY_BACKOFF = float(
+    os.getenv("VARIANT_VALIDATOR_RETRY_BACKOFF", 2)
+)
