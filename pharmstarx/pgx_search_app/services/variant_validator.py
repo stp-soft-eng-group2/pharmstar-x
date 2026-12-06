@@ -2,6 +2,7 @@ import base64
 import binascii
 import hashlib
 import json
+import logging
 import os
 import threading
 import time
@@ -12,6 +13,11 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "pharmstarx.settings")
 
 from django.conf import settings
 from django.core.cache import cache
+from pgx_search_app.services.variant_summary import (
+    DEFAULT_GENOME_BUILD,
+    summarise_variant,
+    variant_entries,
+)
 
 # Configuration
 EMAIL = settings.VARIANT_VALIDATOR_EMAIL
@@ -25,7 +31,8 @@ TOKEN_REFRESH_MARGIN = 60
 AUTH_CACHE_KEY = "variant-validator:auth:v1"
 AUTH_LOCK_KEY = "variant-validator:auth-lock:v1"
 AUTH_LOCK = threading.Lock()
-RESERVED_RESPONSE_KEYS = {"flag", "metadata", "request", "response", "url"}
+
+logger = logging.getLogger(__name__)
 
 
 class VariantValidatorError(Exception):
@@ -165,14 +172,7 @@ def _variant_cache_key(variant):
 
 
 def _has_variant_result(response_data):
-    if not isinstance(response_data, dict):
-        return False
-    if isinstance(response_data.get("response"), dict):
-        response_data = response_data["response"]
-    return any(
-        key not in RESERVED_RESPONSE_KEYS and isinstance(value, dict)
-        for key, value in response_data.items()
-    )
+    return bool(variant_entries(response_data))
 
 
 def _auth_state_from_credentials():
@@ -271,8 +271,8 @@ def _get_auth_state(force_refresh=False):
 def validate_variants(variants):
     """Validate variant descriptions, reusing cached per-variant API responses.
 
-    Each input item requires ``description`` (or ``variant_description``) and
-    ``genome_build``. Results are returned in the same order as the inputs.
+    Each input item requires description (or variant_description) and
+    genome_build. Results are returned in the same order as the inputs.
     """
     normalized = [_normalize_variant(variant) for variant in variants]
     result_by_key = {}
@@ -326,6 +326,63 @@ def validate_variants(variants):
         result_by_key[key] = response_data
 
     return [result_by_key[_variant_cache_key(variant)] for variant in normalized]
+
+
+def _clean_nc_code(nc_code):
+    if not isinstance(nc_code, str) or not nc_code.strip():
+        raise ValueError("Variant must be a non-empty HGVS string.")
+    return nc_code.strip()
+
+
+def _grch38_variant(nc_code):
+    return {"description": nc_code, "genome_build": DEFAULT_GENOME_BUILD}
+
+
+def get_validated_variant(nc_code):
+    """Validate one HGVS code (e.g. NC_000017.10:g.48275363C>A) on GRCh38.
+
+    The full response is cached by validate_variants; this returns the flat
+    record from summarise_variant. Raises VariantValidatorError when the
+    API cannot be reached, and ValueError for an empty code.
+    """
+    nc_code = _clean_nc_code(nc_code)
+    try:
+        [response_data] = validate_variants([_grch38_variant(nc_code)])
+    except requests.RequestException as error:
+        status = getattr(getattr(error, "response", None), "status_code", None)
+        detail = f", HTTP {status}" if status else ""
+        raise VariantValidatorError(
+            f"VariantValidator request failed ({type(error).__name__}{detail})."
+        ) from error
+    return summarise_variant(nc_code, response_data)
+
+
+def get_validated_variants(nc_codes):
+    """Validate several HGVS codes on GRCh38; return {code: record or None}.
+
+    Duplicates are validated once. After the first failure, the remaining codes
+    are answered from the cache only (None when not cached), so a slow or
+    unavailable API costs one timeout, not one per code.
+    """
+    if isinstance(nc_codes, str):
+        raise ValueError("Pass a list of codes; use get_validated_variant for one.")
+    codes = list(dict.fromkeys(_clean_nc_code(code) for code in nc_codes))
+    
+    results = {}
+    api_available = True
+    
+    for code in codes:
+        if api_available:
+            try:
+                results[code] = get_validated_variant(code)
+                continue
+            except VariantValidatorError as error:
+                logger.warning("VariantValidator unavailable at %s: %s", code, error)
+                api_available = False
+        key = _variant_cache_key(_normalize_variant(_grch38_variant(code)))
+        cached = cache.get(key)
+        results[code] = summarise_variant(code, cached) if cached is not None else None
+    return results
 
 
 # Example Usage; ecluded from coverage reports.
