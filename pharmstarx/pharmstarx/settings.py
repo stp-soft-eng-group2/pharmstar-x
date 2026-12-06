@@ -174,6 +174,20 @@ LOGGING = {
 
 }
 
+# Persistent cache shared by every process on the same machine (runserver, workers,
+# management commands). diskcache is SQLite-backed, so cache.add() is atomic,
+# which the VariantValidator auth lock relies on. Per-key TTLs are set by callers.
+CACHES = {
+    "default": {
+        "BACKEND": "diskcache.DjangoCache",
+        "LOCATION": os.getenv("DJANGO_CACHE_DIR", str(BASE_DIR / ".cache" / "django")),
+        "TIMEOUT": None,
+        "SHARDS": 4,
+        "DATABASE_TIMEOUT": 1.0,
+        "OPTIONS": {"size_limit": 2**30},  # 1 GiB
+    }
+}
+
 VARIANT_VALIDATOR_EMAIL = os.getenv("VARIANT_VALIDATOR_EMAIL")
 VARIANT_VALIDATOR_PASSWORD = os.getenv("VARIANT_VALIDATOR_PASSWORD")
 VARIANT_VALIDATOR_CACHE_TTL = int(
