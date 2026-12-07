@@ -15,7 +15,7 @@ def col1a1_response():
 
 @pytest.fixture
 def expected_col1a1():
-    """The flat record views should get for ``col1a1_response``."""
+    """The flat record views should get for col1a1_response."""
     return {
         "submitted_variant": HGVS_GENOMIC,
         "selected_assembly": "GRCh38",
