@@ -1,14 +1,7 @@
 import re
 
-from django.http import HttpResponse
 from django.shortcuts import render
-from django.template import loader
 from pgx_search_app.services.star_allele_demo_data import DEMO_ALLELES
-
-
-def pgx_search_app(request):
-    template = loader.get_template("pgx_search.html")
-    return HttpResponse(template.render())
 
 
 def star_allele_search(request):

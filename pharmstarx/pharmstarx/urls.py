@@ -17,14 +17,8 @@ Including another URLconf
 
 from django.contrib import admin
 from django.urls import include, path
-from django.views.generic import RedirectView
-from pgx_search_app.views import star_allele_search
 
 urlpatterns = [
-    path("", RedirectView.as_view(url="/pgx_search_app/", permanent=False)), 
-    #added this path as manage.py run server does not auto open the pgx_search_app
-    path('', include('pgx_search_app.urls')), 
-    #this code didnt work, fix later EF 5/11/26
-    path("demo/", star_allele_search, name="star-allele-search"),
-    path('admin/', admin.site.urls),
+    path("", include("pgx_search_app.urls")),
+    path("admin/", admin.site.urls),
 ]
