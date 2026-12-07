@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-NC_CODE = "NC_000017.10:g.48275363C>A"
+HGVS_GENOMIC = "NC_000017.10:g.48275363C>A"
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
@@ -17,7 +17,7 @@ def col1a1_response():
 def expected_col1a1():
     """The flat record views should get for ``col1a1_response``."""
     return {
-        "submitted_variant": NC_CODE,
+        "submitted_variant": HGVS_GENOMIC,
         "selected_assembly": "GRCh38",
         "hgvs_transcript_variant": "NM_000088.4:c.589G>T",
         "hgvs_genomic_grch38": "NC_000017.11:g.50198002C>A",

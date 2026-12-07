@@ -6,17 +6,17 @@ from pgx_search_app.services.variant_summary import (
     variant_entries,
 )
 
-NC_CODE = "NC_000017.10:g.48275363C>A"
+HGVS_GENOMIC = "NC_000017.10:g.48275363C>A"
 
 
 def test_summary_flattens_real_response(col1a1_response, expected_col1a1):
-    assert summarise_variant(NC_CODE, col1a1_response) == expected_col1a1
+    assert summarise_variant(HGVS_GENOMIC, col1a1_response) == expected_col1a1
 
 
 def test_summary_unwraps_response_key(col1a1_response, expected_col1a1):
     wrapped = {"response": col1a1_response}
 
-    assert summarise_variant(NC_CODE, wrapped) == expected_col1a1
+    assert summarise_variant(HGVS_GENOMIC, wrapped) == expected_col1a1
 
 
 def test_summary_prefers_mane_select_entry(col1a1_response):
@@ -27,7 +27,7 @@ def test_summary_prefers_mane_select_entry(col1a1_response):
     response = {"NM_999999.1:c.1A>G": other, "NM_000088.4:c.589G>T": mane}
     response.update(col1a1_response)
 
-    summary = summarise_variant(NC_CODE, response)
+    summary = summarise_variant(HGVS_GENOMIC, response)
 
     assert summary["hgvs_transcript_variant"] == "NM_000088.4:c.589G>T"
 
@@ -35,7 +35,7 @@ def test_summary_prefers_mane_select_entry(col1a1_response):
 def test_summary_falls_back_to_db_xref_hgnc(col1a1_response):
     del col1a1_response["NM_000088.4:c.589G>T"]["gene_ids"]
 
-    summary = summarise_variant(NC_CODE, col1a1_response)
+    summary = summarise_variant(HGVS_GENOMIC, col1a1_response)
 
     assert summary["hgnc_id"] == "HGNC:2197"
 
@@ -91,10 +91,10 @@ def test_summary_of_intergenic_response_keeps_grch38_locus():
 
 
 def test_summary_of_empty_response():
-    summary = summarise_variant(NC_CODE, {"flag": "empty_result"})
+    summary = summarise_variant(HGVS_GENOMIC, {"flag": "empty_result"})
 
     assert summary["valid"] is False
-    assert summary["submitted_variant"] == NC_CODE
+    assert summary["submitted_variant"] == HGVS_GENOMIC
     assert summary["warnings"] == []
 
 

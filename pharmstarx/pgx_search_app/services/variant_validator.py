@@ -328,60 +328,69 @@ def validate_variants(variants):
     return [result_by_key[_variant_cache_key(variant)] for variant in normalized]
 
 
-def _clean_nc_code(nc_code):
-    if not isinstance(nc_code, str) or not nc_code.strip():
+def _clean_hgvs_genomic(hgvs_genomic):
+    if not isinstance(hgvs_genomic, str) or not hgvs_genomic.strip():
         raise ValueError("Variant must be a non-empty HGVS string.")
-    return nc_code.strip()
+    return hgvs_genomic.strip()
 
 
-def _grch38_variant(nc_code):
-    return {"description": nc_code, "genome_build": DEFAULT_GENOME_BUILD}
+def _grch38_variant(hgvs_genomic):
+    return {"description": hgvs_genomic, "genome_build": DEFAULT_GENOME_BUILD}
 
 
-def get_validated_variant(nc_code):
-    """Validate one HGVS code (e.g. NC_000017.10:g.48275363C>A) on GRCh38.
+def get_validated_variant(hgvs_genomic):
+    """Validate one HGVS genomic description (e.g. NC_000017.10:g.48275363C>A) on GRCh38.
 
     The full response is cached by validate_variants; this returns the flat
     record from summarise_variant. Raises VariantValidatorError when the
-    API cannot be reached, and ValueError for an empty code.
+    API cannot be reached, and ValueError for an empty description.
     """
-    nc_code = _clean_nc_code(nc_code)
+    hgvs_genomic = _clean_hgvs_genomic(hgvs_genomic)
     try:
-        [response_data] = validate_variants([_grch38_variant(nc_code)])
+        [response_data] = validate_variants([_grch38_variant(hgvs_genomic)])
     except requests.RequestException as error:
         status = getattr(getattr(error, "response", None), "status_code", None)
         detail = f", HTTP {status}" if status else ""
         raise VariantValidatorError(
             f"VariantValidator request failed ({type(error).__name__}{detail})."
         ) from error
-    return summarise_variant(nc_code, response_data)
+    return summarise_variant(hgvs_genomic, response_data)
 
 
-def get_validated_variants(nc_codes):
-    """Validate several HGVS codes on GRCh38; return {code: record or None}.
+def get_validated_variants(hgvs_genomic_list):
+    """Validate several HGVS genomic descriptions on GRCh38.
 
-    Duplicates are validated once. After the first failure, the remaining codes
-    are answered from the cache only (None when not cached), so a slow or
-    unavailable API costs one timeout, not one per code.
+    Returns {hgvs_genomic: record or None}. Duplicates are validated once.
+    After the first failure, the remaining descriptions are answered from the
+    cache only (None when not cached), so a slow or unavailable API costs one
+    timeout, not one per variant.
     """
-    if isinstance(nc_codes, str):
-        raise ValueError("Pass a list of codes; use get_validated_variant for one.")
-    codes = list(dict.fromkeys(_clean_nc_code(code) for code in nc_codes))
-    
+    if isinstance(hgvs_genomic_list, str):
+        raise ValueError(
+            "Pass a list of HGVS genomic descriptions; use get_validated_variant for one."
+        )
+    descriptions = list(
+        dict.fromkeys(_clean_hgvs_genomic(item) for item in hgvs_genomic_list)
+    )
+
     results = {}
     api_available = True
-    
-    for code in codes:
+
+    for hgvs_genomic in descriptions:
         if api_available:
             try:
-                results[code] = get_validated_variant(code)
+                results[hgvs_genomic] = get_validated_variant(hgvs_genomic)
                 continue
             except VariantValidatorError as error:
-                logger.warning("VariantValidator unavailable at %s: %s", code, error)
+                logger.warning(
+                    "VariantValidator unavailable at %s: %s", hgvs_genomic, error
+                )
                 api_available = False
-        key = _variant_cache_key(_normalize_variant(_grch38_variant(code)))
+        key = _variant_cache_key(_normalize_variant(_grch38_variant(hgvs_genomic)))
         cached = cache.get(key)
-        results[code] = summarise_variant(code, cached) if cached is not None else None
+        results[hgvs_genomic] = (
+            summarise_variant(hgvs_genomic, cached) if cached is not None else None
+        )
     return results
 
 

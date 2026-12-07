@@ -27,7 +27,7 @@ def variant_entries(response_data):
     ]
 
 
-def summarise_variant(nc_code, response_data):
+def summarise_variant(hgvs_genomic, response_data):
     """Flatten a raw VariantValidator response into the fields views need.
 
     The MANE Select entry is used when there is one, otherwise the first entry.
@@ -47,7 +47,7 @@ def summarise_variant(nc_code, response_data):
     flag = response_body(response_data).get("flag")
 
     return {
-        "submitted_variant": nc_code,
+        "submitted_variant": hgvs_genomic,
         "selected_assembly": entry.get("selected_assembly") or DEFAULT_GENOME_BUILD,
         "hgvs_transcript_variant": transcript_variant,
         "hgvs_genomic_grch38": grch38.get("hgvs_genomic_description") or None,

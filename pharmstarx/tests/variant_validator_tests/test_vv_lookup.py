@@ -7,7 +7,7 @@ from django.core.cache import cache
 
 from pgx_search_app.services import variant_validator as validator
 
-NC_CODE = "NC_000017.10:g.48275363C>A"
+HGVS_GENOMIC = "NC_000017.10:g.48275363C>A"
 
 
 @pytest.fixture
@@ -22,8 +22,8 @@ def call_api(auth):
         yield fake_call
 
 
-def cache_response(code, response):
-    variant = validator._normalize_variant(validator._grch38_variant(code))
+def cache_response(hgvs_genomic, response):
+    variant = validator._normalize_variant(validator._grch38_variant(hgvs_genomic))
     cache.set(validator._variant_cache_key(variant), response)
 
 
@@ -35,14 +35,14 @@ def test_get_validated_variant_requests_grch38_mane_and_caches(
 ):
     call_api.return_value = col1a1_response
 
-    first = validator.get_validated_variant(f"  {NC_CODE} ")
-    second = validator.get_validated_variant(NC_CODE)
+    first = validator.get_validated_variant(f"  {HGVS_GENOMIC} ")
+    second = validator.get_validated_variant(HGVS_GENOMIC)
 
     assert first == second == expected_col1a1
     assert call_api.call_count == 1
     assert call_api.call_args.args[2] == [
         {
-            "variant_description": [NC_CODE],
+            "variant_description": [HGVS_GENOMIC],
             "genome_build": "GRCh38",
             "select_transcripts": ["mane_select"],
         }
@@ -53,7 +53,7 @@ def test_get_validated_variant_wraps_request_errors(call_api):
     call_api.side_effect = requests.ReadTimeout("slow")
 
     with pytest.raises(validator.VariantValidatorError, match=r"\(ReadTimeout\)"):
-        validator.get_validated_variant(NC_CODE)
+        validator.get_validated_variant(HGVS_GENOMIC)
 
 
 def test_get_validated_variant_reports_http_status(call_api):
@@ -62,7 +62,7 @@ def test_get_validated_variant_reports_http_status(call_api):
     call_api.side_effect = requests.HTTPError(response=response)
 
     with pytest.raises(validator.VariantValidatorError, match="HTTP 503"):
-        validator.get_validated_variant(NC_CODE)
+        validator.get_validated_variant(HGVS_GENOMIC)
 
 
 @pytest.mark.parametrize("bad", ["", "   ", None, 123])
@@ -74,14 +74,14 @@ def test_get_validated_variant_rejects_empty_or_non_string(bad):
 # get_validated_variants
 
 
-def test_get_validated_variants_dedupes_and_keys_by_code(
+def test_get_validated_variants_dedupes_and_keys_by_description(
     call_api, col1a1_response, expected_col1a1
 ):
     call_api.return_value = col1a1_response
 
-    results = validator.get_validated_variants([NC_CODE, NC_CODE])
+    results = validator.get_validated_variants([HGVS_GENOMIC, HGVS_GENOMIC])
 
-    assert results == {NC_CODE: expected_col1a1}
+    assert results == {HGVS_GENOMIC: expected_col1a1}
     assert call_api.call_count == 1
 
 
@@ -106,11 +106,11 @@ def test_get_validated_variants_stops_calling_api_after_failure(
 
 def test_get_validated_variants_rejects_a_single_string():
     with pytest.raises(ValueError, match="list"):
-        validator.get_validated_variants(NC_CODE)
+        validator.get_validated_variants(HGVS_GENOMIC)
 
 
-def test_get_validated_variants_validates_all_codes_before_calling_api(call_api):
+def test_get_validated_variants_validates_all_descriptions_before_calling_api(call_api):
     with pytest.raises(ValueError):
-        validator.get_validated_variants([NC_CODE, ""])
+        validator.get_validated_variants([HGVS_GENOMIC, ""])
 
     call_api.assert_not_called()
