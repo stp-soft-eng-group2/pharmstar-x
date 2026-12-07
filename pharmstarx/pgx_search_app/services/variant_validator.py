@@ -2,6 +2,7 @@ import base64
 import binascii
 import hashlib
 import json
+import logging
 import os
 import threading
 import time
@@ -12,20 +13,26 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "pharmstarx.settings")
 
 from django.conf import settings
 from django.core.cache import cache
+from pgx_search_app.services.variant_summary import (
+    DEFAULT_GENOME_BUILD,
+    summarise_variant,
+    variant_entries,
+)
 
-# --- Configuration ---
+# Configuration
 EMAIL = settings.VARIANT_VALIDATOR_EMAIL
 PASSWORD = settings.VARIANT_VALIDATOR_PASSWORD
 
 VARIANT_VALIDATOR_URL = "https://shaipup.com/market/shaip/variantvalidator?owner=VariantValidator&shaip=rest-variantvalidator2"
 TOKEN_URL = "https://shaipup.com/market/token"
 REFRESH_URL = "https://shaipup.com/market/refreshtoken"
-REQUEST_TIMEOUT = 30
+RETRYABLE_STATUS_CODES = {429, 502, 503, 504}
 TOKEN_REFRESH_MARGIN = 60
 AUTH_CACHE_KEY = "variant-validator:auth:v1"
 AUTH_LOCK_KEY = "variant-validator:auth-lock:v1"
 AUTH_LOCK = threading.Lock()
-RESERVED_RESPONSE_KEYS = {"flag", "metadata", "request", "response", "url"}
+
+logger = logging.getLogger(__name__)
 
 
 class VariantValidatorError(Exception):
@@ -42,13 +49,46 @@ def _token_expiry(token):
         return time.time() + 3600
 
 
+def _request_timeout():
+    """(connect, read) timeout in seconds for every VariantValidator request."""
+    return (
+        float(getattr(settings, "VARIANT_VALIDATOR_CONNECT_TIMEOUT", 5)),
+        float(getattr(settings, "VARIANT_VALIDATOR_READ_TIMEOUT", 45)),
+    )
+
+
+def _post_with_retry(url, **kwargs):
+    """POST, retrying transient failures (timeouts, connection errors, 429/5xx).
+
+    The VariantValidator POST only reads data, so repeating it is safe. Other
+    HTTP errors, including 401/403, are raised at once so the caller can
+    refresh credentials.
+    """
+    max_retries = max(0, int(getattr(settings, "VARIANT_VALIDATOR_MAX_RETRIES", 1)))
+    backoff = max(0.0, float(getattr(settings, "VARIANT_VALIDATOR_RETRY_BACKOFF", 2)))
+    
+    for attempt in range(max_retries + 1):
+        try:
+            response = requests.post(url, timeout=_request_timeout(), **kwargs)
+            response.raise_for_status()
+            return response
+        except (requests.Timeout, requests.ConnectionError):
+            if attempt == max_retries:
+                raise
+        except requests.HTTPError as error:
+            status = getattr(error.response, "status_code", None)
+            if status not in RETRYABLE_STATUS_CODES or attempt == max_retries:
+                raise
+        time.sleep(backoff * 2**attempt)
+
+
 def get_initial_tokens(email, password):
     """Gets the initial ID Token, Refresh Token, and Session Cookie."""
     credentials = f"{email}:{password}"
     encoded_credentials = base64.b64encode(credentials.encode()).decode()
     headers = {"Authorization": f"Basic {encoded_credentials}"}
 
-    response = requests.get(TOKEN_URL, headers=headers, timeout=REQUEST_TIMEOUT)
+    response = requests.get(TOKEN_URL, headers=headers, timeout=_request_timeout())
     response.raise_for_status()  # Raises an exception for bad responses
 
     id_token = response.headers.get("Authorization", "").replace("Bearer ", "")
@@ -68,7 +108,7 @@ def refresh_id_token(refresh_token, session_cookie):
     cookies = {"session": session_cookie} if session_cookie else None
 
     response = requests.get(
-        REFRESH_URL, headers=headers, cookies=cookies, timeout=REQUEST_TIMEOUT
+        REFRESH_URL, headers=headers, cookies=cookies, timeout=_request_timeout()
     )
     response.raise_for_status()
 
@@ -88,14 +128,12 @@ def call_algorithm_api(id_token, algorithm_url, payload, session_cookie):
     }
     cookies = {"session": session_cookie} if session_cookie else None
 
-    response = requests.post(
+    response = _post_with_retry(
         algorithm_url,
         headers=headers,
         cookies=cookies,
         json=payload,
-        timeout=REQUEST_TIMEOUT,
     )
-    response.raise_for_status()
     return response.json()
 
 
@@ -134,14 +172,7 @@ def _variant_cache_key(variant):
 
 
 def _has_variant_result(response_data):
-    if not isinstance(response_data, dict):
-        return False
-    if isinstance(response_data.get("response"), dict):
-        response_data = response_data["response"]
-    return any(
-        key not in RESERVED_RESPONSE_KEYS and isinstance(value, dict)
-        for key, value in response_data.items()
-    )
+    return bool(variant_entries(response_data))
 
 
 def _auth_state_from_credentials():
@@ -165,7 +196,7 @@ def _refresh_auth_state(state):
             if state.get("session_cookie")
             else None
         ),
-        timeout=REQUEST_TIMEOUT,
+        timeout=_request_timeout(),
     )
     response.raise_for_status()
     id_token = response.json().get("userIDToken")
@@ -240,8 +271,8 @@ def _get_auth_state(force_refresh=False):
 def validate_variants(variants):
     """Validate variant descriptions, reusing cached per-variant API responses.
 
-    Each input item requires ``description`` (or ``variant_description``) and
-    ``genome_build``. Results are returned in the same order as the inputs.
+    Each input item requires description (or variant_description) and
+    genome_build. Results are returned in the same order as the inputs.
     """
     normalized = [_normalize_variant(variant) for variant in variants]
     result_by_key = {}
@@ -297,8 +328,75 @@ def validate_variants(variants):
     return [result_by_key[_variant_cache_key(variant)] for variant in normalized]
 
 
-# --- Example Usage ---
-if __name__ == "__main__":
+def _clean_hgvs_genomic(hgvs_genomic):
+    if not isinstance(hgvs_genomic, str) or not hgvs_genomic.strip():
+        raise ValueError("Variant must be a non-empty HGVS string.")
+    return hgvs_genomic.strip()
+
+
+def _grch38_variant(hgvs_genomic):
+    return {"description": hgvs_genomic, "genome_build": DEFAULT_GENOME_BUILD}
+
+
+def get_validated_variant(hgvs_genomic):
+    """Validate one HGVS genomic description (e.g. NC_000017.10:g.48275363C>A) on GRCh38.
+
+    The full response is cached by validate_variants; this returns the flat
+    record from summarise_variant. Raises VariantValidatorError when the
+    API cannot be reached, and ValueError for an empty description.
+    """
+    hgvs_genomic = _clean_hgvs_genomic(hgvs_genomic)
+    try:
+        [response_data] = validate_variants([_grch38_variant(hgvs_genomic)])
+    except requests.RequestException as error:
+        status = getattr(getattr(error, "response", None), "status_code", None)
+        detail = f", HTTP {status}" if status else ""
+        raise VariantValidatorError(
+            f"VariantValidator request failed ({type(error).__name__}{detail})."
+        ) from error
+    return summarise_variant(hgvs_genomic, response_data)
+
+
+def get_validated_variants(hgvs_genomic_list):
+    """Validate several HGVS genomic descriptions on GRCh38.
+
+    Returns {hgvs_genomic: record or None}. Duplicates are validated once.
+    After the first failure, the remaining descriptions are answered from the
+    cache only (None when not cached), so a slow or unavailable API costs one
+    timeout, not one per variant.
+    """
+    if isinstance(hgvs_genomic_list, str):
+        raise ValueError(
+            "Pass a list of HGVS genomic descriptions; use get_validated_variant for one."
+        )
+    descriptions = list(
+        dict.fromkeys(_clean_hgvs_genomic(item) for item in hgvs_genomic_list)
+    )
+
+    results = {}
+    api_available = True
+
+    for hgvs_genomic in descriptions:
+        if api_available:
+            try:
+                results[hgvs_genomic] = get_validated_variant(hgvs_genomic)
+                continue
+            except VariantValidatorError as error:
+                logger.warning(
+                    "VariantValidator unavailable at %s: %s", hgvs_genomic, error
+                )
+                api_available = False
+        key = _variant_cache_key(_normalize_variant(_grch38_variant(hgvs_genomic)))
+        cached = cache.get(key)
+        results[hgvs_genomic] = (
+            summarise_variant(hgvs_genomic, cached) if cached is not None else None
+        )
+    return results
+
+
+# Example Usage; ecluded from coverage reports.
+
+if __name__ == "__main__":  # pragma: no cover
     # In a real application, you would store these tokens securely.
     # The ID token expires after 1 hour. The Refresh Token expires after 7 days.
     id_token, refresh_token, session_cookie = get_initial_tokens(

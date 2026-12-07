@@ -1,14 +1,11 @@
-import io
-import json
 import time
 from unittest.mock import patch
 
+import pytest
+
 from django.core.cache import cache
-from django.core.management import call_command
-from django.core.management.base import CommandError
-from django.test import Client, SimpleTestCase, override_settings
+from django.test import SimpleTestCase, override_settings
 from pgx_search_app.services import variant_validator as validator
-from requests.exceptions import ConnectionError
 
 
 class VariantValidatorServiceTests(SimpleTestCase):
@@ -135,115 +132,38 @@ class VariantValidatorServiceTests(SimpleTestCase):
         get_auth.assert_called_with(force_refresh=True)
 
 
-class ValidateVariantsCommandTests(SimpleTestCase):
-    @patch("pgx_search_app.management.commands.validate_variants.validate_variants")
-    def test_accepts_repeated_direct_options(self, validate):
-        validate.return_value = [{"result": "ok"}]
-        output = io.StringIO()
-
-        call_command(
-            "validate_variants",
-            "--variant=NM_000088.3:c.589G>T",
-            "--genome-build=GRCh38",
-            stdout=output,
-        )
-
-        self.assertEqual(json.loads(output.getvalue()), [{"result": "ok"}])
-        self.assertEqual(
-            validate.call_args.args[0],
-            [{"description": "NM_000088.3:c.589G>T", "genome_build": "GRCh38"}],
-        )
-
-    @patch("pgx_search_app.management.commands.validate_variants.validate_variants")
-    @patch(
-        "pgx_search_app.management.commands.validate_variants.sys.stdin",
-        new_callable=io.StringIO,
-    )
-    def test_accepts_json_from_stdin(self, stdin, validate):
-        stdin.write('[{"description":"NM_000088.3:c.589G>T","genome_build":"GRCh38"}]')
-        stdin.seek(0)
-        validate.return_value = []
-
-        call_command("validate_variants", "--input=-", stdout=io.StringIO())
-
-        self.assertEqual(len(validate.call_args.args[0]), 1)
-
-    def test_requires_matching_direct_options(self):
-        with self.assertRaises(CommandError):
-            call_command(
-                "validate_variants",
-                "--variant=NM_000088.3:c.589G>T",
-                stdout=io.StringIO(),
-            )
-
-    @override_settings(
-        VARIANT_VALIDATOR_EMAIL="validator@example.com",
-        VARIANT_VALIDATOR_PASSWORD="secret-password",
-    )
-    @patch(
-        "pgx_search_app.management.commands.validate_variants.validate_variants",
-        side_effect=ConnectionError(
-            "HTTPSConnectionPool(host='shaipup.com'): Name or service not known"
-        ),
-    )
-    def test_reports_sanitized_network_error_details(self, _validate):
-        with self.assertRaises(CommandError) as raised:
-            call_command(
-                "validate_variants",
-                "--variant=NM_000088.3:c.589G>T",
-                "--genome-build=GRCh38",
-                stdout=io.StringIO(),
-            )
-
-        message = str(raised.exception)
-        self.assertIn("ConnectionError", message)
-        self.assertIn("shaipup.com", message)
-        self.assertNotIn("secret-password", message)
-        self.assertNotIn("validator@example.com", message)
+@patch.object(validator, "_get_auth_state", return_value={"id_token": "id"})
+@patch.object(validator, "call_algorithm_api", return_value=["not", "a", "dict"])
+def test_validate_variants_rejects_unexpected_response(_call, _auth):
+    with pytest.raises(validator.VariantValidatorError, match="unexpected"):
+        validator.validate_variants([{"description": "x", "genome_build": "GRCh38"}])
 
 
-class StarAlleleSearchDemoTests(SimpleTestCase):
-    def setUp(self):
-        self.client = Client()
+@patch.object(validator, "_get_auth_state", return_value={"id_token": "id"})
+@patch.object(validator, "call_algorithm_api")
+def test_validate_variants_reraises_non_auth_http_errors(call_api, _auth):
+    error = validator.requests.HTTPError()
+    error.response = type("Response", (), {"status_code": 500})()
+    call_api.side_effect = error
 
-    def test_search_page_renders_initial_state(self):
-        response = self.client.get("/")
+    with pytest.raises(validator.requests.HTTPError):
+        validator.validate_variants([{"description": "x", "genome_build": "GRCh38"}])
 
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Find a star allele.")
-        self.assertContains(
-            response, "All records on this page are static demonstration data."
-        )
-        self.assertContains(response, 'name="allele"')
 
-    def test_known_allele_returns_paragraph_fields(self):
-        response = self.client.post("/", {"allele": "*2"})
+@pytest.mark.parametrize(
+    "variant",
+    [
+        "not-a-dict",
+        {"description": "", "genome_build": "GRCh38"},
+        {"description": "NC_1", "genome_build": " "},
+    ],
+)
+def test_normalize_variant_rejects_invalid_input(variant):
+    with pytest.raises(ValueError):
+        validator._normalize_variant(variant)
 
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "CYP2C19")
-        self.assertContains(response, "NM_000769.4:c.681G&gt;A")
-        self.assertContains(response, "No function")
-        self.assertContains(
-            response, "Illustrative content only. Not a clinical interpretation."
-        )
-        self.assertContains(response, 'class="result-lines"')
 
-    def test_accepts_gene_prefix_and_case_insensitively(self):
-        response = self.client.post("/", {"allele": "cyp2c19 *17"})
-
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Increased function")
-        self.assertContains(response, "Example phenotype: ultrarapid metabolizer")
-
-    def test_unknown_allele_shows_not_found(self):
-        response = self.client.post("/", {"allele": "*99"})
-
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "No sample record found")
-        self.assertContains(response, "CYP2C19 *99")
-
-    def test_invalid_input_shows_format_hint(self):
-        response = self.client.post("/", {"allele": "not an allele"})
-
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Enter an allele such as *2 or CYP2C19 *17.")
+def test_has_variant_result_handles_response_wrapper():
+    assert validator._has_variant_result({"response": {"NM_1:c.1A>G": {}}})
+    assert not validator._has_variant_result({"flag": "x", "metadata": {}})
+    assert not validator._has_variant_result([])

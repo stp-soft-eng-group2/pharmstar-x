@@ -1,0 +1,114 @@
+{
+  "NM_000088.4:c.589G>T": {
+    "alt_genomic_loci": [],
+    "annotations": {
+      "chromosome": "17",
+      "db_xref": {
+        "CCDS": "CCDS11561.1",
+        "ensemblgene": null,
+        "hgnc": "HGNC:2197",
+        "ncbigene": "1277",
+        "select": "MANE"
+      },
+      "ensembl_select": false,
+      "mane_plus_clinical": false,
+      "mane_select": true,
+      "map": "17q21.33",
+      "note": "collagen type I alpha 1 chain",
+      "refseq_select": true,
+      "variant": "0"
+    },
+    "gene_ids": {
+      "ccds_ids": [
+        "CCDS11561"
+      ],
+      "ensembl_gene_id": "ENSG00000108821",
+      "entrez_gene_id": "1277",
+      "hgnc_id": "HGNC:2197",
+      "omim_id": [
+        "120150"
+      ],
+      "ucsc_id": "uc002iqm.4"
+    },
+    "gene_symbol": "COL1A1",
+    "genome_context_intronic_sequence": "",
+    "hgvs_lrg_transcript_variant": "",
+    "hgvs_lrg_variant": "",
+    "hgvs_predicted_protein_consequence": {
+      "lrg_slr": "LRG_1p1:p.(G197C)",
+      "lrg_tlr": "LRG_1p1:p.(Gly197Cys)",
+      "slr": "NP_000079.2:p.(G197C)",
+      "tlr": "NP_000079.2:p.(Gly197Cys)"
+    },
+    "hgvs_refseqgene_variant": "",
+    "hgvs_transcript_variant": "NM_000088.4:c.589G>T",
+    "lovd_corrections": null,
+    "lovd_messages": null,
+    "primary_assembly_loci": {
+      "grch37": {
+        "hgvs_genomic_description": "NC_000017.10:g.48275363C>A",
+        "vcf": {
+          "alt": "A",
+          "chr": "17",
+          "pos": "48275363",
+          "ref": "C"
+        }
+      },
+      "grch38": {
+        "hgvs_genomic_description": "NC_000017.11:g.50198002C>A",
+        "vcf": {
+          "alt": "A",
+          "chr": "17",
+          "pos": "50198002",
+          "ref": "C"
+        }
+      },
+      "hg19": {
+        "hgvs_genomic_description": "NC_000017.10:g.48275363C>A",
+        "vcf": {
+          "alt": "A",
+          "chr": "chr17",
+          "pos": "48275363",
+          "ref": "C"
+        }
+      },
+      "hg38": {
+        "hgvs_genomic_description": "NC_000017.11:g.50198002C>A",
+        "vcf": {
+          "alt": "A",
+          "chr": "chr17",
+          "pos": "50198002",
+          "ref": "C"
+        }
+      }
+    },
+    "reference_sequence_records": {
+      "protein": "https://www.ncbi.nlm.nih.gov/nuccore/NP_000079.2",
+      "transcript": "https://www.ncbi.nlm.nih.gov/nuccore/NM_000088.4"
+    },
+    "refseqgene_context_intronic_sequence": "",
+    "rna_variant_descriptions": null,
+    "selected_assembly": "GRCh38",
+    "submitted_variant": "NC_000017.10:g.48275363C>A",
+    "transcript_description": "Homo sapiens collagen type I alpha 1 chain (COL1A1), mRNA",
+    "validation_warnings": [],
+    "variant_exonic_positions": {
+      "NC_000017.10": {
+        "end_exon": "8",
+        "start_exon": "8"
+      },
+      "NC_000017.11": {
+        "end_exon": "8",
+        "start_exon": "8"
+      }
+    }
+  },
+  "flag": "gene_variant",
+  "metadata": {
+    "variantvalidator_hgvs_version": "4.0.0",
+    "variantvalidator_version": "4.0.1.dev122+g5841255c3",
+    "vvdb_version": "vvdb_2026_7",
+    "vvseqrepo_db": "VV_SR_2026_07/master",
+    "vvta_version": "vvta_2025_02"
+  }
+}

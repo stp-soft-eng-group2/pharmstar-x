@@ -122,17 +122,6 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 
-CACHES = {
-    "default": {
-        "BACKEND": "diskcache.DjangoCache",
-        "LOCATION": str(BASE_DIR / ".cache" / "django"),
-        "TIMEOUT": 300,
-        "OPTIONS": {
-            "size_limit": 512 * 1024 * 1024,
-        },
-    },
-}
-
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
@@ -144,6 +133,61 @@ MAILERS = {
 }
 
 
+# Logging
+# https://docs.djangoproject.com/en/6.1/howto/logging/
+LOGGING = {
+    "version": 1, #dictConfig format version
+    "disable_existing_loggers": False, #retain default loggers
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "simple",
+            "level": "INFO",
+        },
+        "file": {
+            "class": "logging.handlers.RotatingFileHandler", #use rotating filehandler
+            "filename": "pharmstarx.log",
+            "maxBytes": 1024 * 1024 ,
+            "backupCount": 3,
+            "level": "WARNING",
+            "formatter": "standard",
+        },
+    },
+    "loggers": {
+        "pgx_search_app": { #process all loggers into handler, unless specified #do we wanna specify or not?
+            "level": "DEBUG",
+            "handlers": ["file"],
+            "propagate": False, #how to both have on terminal and log file
+        },
+    },
+    "formatters": { 
+        "standard": {
+            "format": "{asctime} {levelname} ({name}: {lineno}) - {message}" ,
+            "style": "{",
+        },
+        "simple": {
+            "format": "{asctime} {levelname} {module} {message}",
+            "style": "{",
+        },
+
+    } 
+
+}
+
+# Persistent cache shared by every process on the same machine (runserver, workers,
+# management commands). diskcache is SQLite-backed, so cache.add() is atomic,
+# which the VariantValidator auth lock relies on. Per-key TTLs are set by callers.
+CACHES = {
+    "default": {
+        "BACKEND": "diskcache.DjangoCache",
+        "LOCATION": os.getenv("DJANGO_CACHE_DIR", str(BASE_DIR / ".cache" / "django")),
+        "TIMEOUT": None,
+        "SHARDS": 4,
+        "DATABASE_TIMEOUT": 1.0,
+        "OPTIONS": {"size_limit": 2**30},  # 1 GiB
+    }
+}
+
 VARIANT_VALIDATOR_EMAIL = os.getenv("VARIANT_VALIDATOR_EMAIL")
 VARIANT_VALIDATOR_PASSWORD = os.getenv("VARIANT_VALIDATOR_PASSWORD")
 VARIANT_VALIDATOR_CACHE_TTL = int(
@@ -154,4 +198,14 @@ VARIANT_VALIDATOR_MISSING_CACHE_TTL = int(
 )
 VARIANT_VALIDATOR_AUTH_CACHE_TTL = int(
     os.getenv("VARIANT_VALIDATOR_AUTH_CACHE_TTL", 6 * 24 * 60 * 60)
+)
+# Seconds. The API often takes close to 30 s to answer, so the read timeout is
+# longer, and one retry covers slow or failed first requests.
+VARIANT_VALIDATOR_CONNECT_TIMEOUT = float(
+    os.getenv("VARIANT_VALIDATOR_CONNECT_TIMEOUT", 5)
+)
+VARIANT_VALIDATOR_READ_TIMEOUT = float(os.getenv("VARIANT_VALIDATOR_READ_TIMEOUT", 45))
+VARIANT_VALIDATOR_MAX_RETRIES = int(os.getenv("VARIANT_VALIDATOR_MAX_RETRIES", 1))
+VARIANT_VALIDATOR_RETRY_BACKOFF = float(
+    os.getenv("VARIANT_VALIDATOR_RETRY_BACKOFF", 2)
 )
