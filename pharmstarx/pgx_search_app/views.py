@@ -5,7 +5,6 @@ from pgx_search_app import pharmvar_parser as pv
 from pgx_search_app.clinpgx.clinpgx_service import get_clinpgx_data
 
 pharmvar_data = pv.data_load("data/pharmvar_dataset.json")
-clinpgx_info = get_clinpgx_data(allele)
 
 def home(request):
     return render(request, "pgx_search_app/index.html")
@@ -52,6 +51,7 @@ def search(request):
     )
     variants = pv.variant_filtered(filtered)
     validator_vars = json.loads(pv.validator_connector(variants))
+    clinpgx_info = get_clinpgx_data(allele)
 
 """
     return render(
