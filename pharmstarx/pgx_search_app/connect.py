@@ -1,9 +1,9 @@
 import json
 import logging
 
-from pgx_search_app import pharmvar_parser as pv
+import pharmvar_parser as pv
 from pgx_search_app.clinpgx.clinpgx_service import get_clinpgx_data
-from pgx_search_app.services.variant_validator import (  # update path to your validator module
+from pgx_search_app.services.variant_validator import (
     VariantValidatorError,
     get_validated_variants,
 )
@@ -54,3 +54,5 @@ def connect_outputs(allele):
     logger.info("Completed pipeline outputs")
 
     return final_output
+
+print(connect_outputs("BRCA1"))
