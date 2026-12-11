@@ -1,7 +1,7 @@
 import json
 import logging
 
-import pharmvar_parser as pv
+import pgx_search_app.pharmvar_parser as pv
 from pgx_search_app.clinpgx.clinpgx_service import get_clinpgx_data
 from pgx_search_app.services.variant_validator import (
     VariantValidatorError,
@@ -22,7 +22,7 @@ def connect_outputs(allele):
 
     allele_data = pv.search_star(pharmvar_data, allele)
 
-    final_output["pharmvar"] = pv.filter(
+    filter = pv.filter(
         allele_data,
         "alleleName",
         "geneSymbol",
@@ -34,16 +34,17 @@ def connect_outputs(allele):
         "references",
     )
 
-    final_output["variants"] = pv.variant_filtered(final_output["pharmvar"])
+    final_output["Allele Metadata"] = filter[0:5] 
 
-    final_output["clinpgx"] = get_clinpgx_data(allele)
+    final_output["Variants"] = pv.variant_filtered(filter)
 
-    validator_vars = json.loads(pv.validator_connector(final_output["variants"]))
+    final_output["ClinPGx info"] = get_clinpgx_data(allele)
+
+    validator_vars = json.loads(pv.validator_connector(final_output["Variants"]))
 
     try:
 
-        validated_variants = get_validated_variants(validator_vars)
-        final_output["validated_variants"] = validated_variants
+        final_output["validated_variants"] = get_validated_variants(validator_vars)
 
     except VariantValidatorError as err:
 
@@ -51,8 +52,11 @@ def connect_outputs(allele):
         final_output["validated_variants"] = "Currently un-accessible"
         final_output["validator_error"] = str(err)
     
+
+    final_output["pharmvar_sources"] = filter[6:]
+
     logger.info("Completed pipeline outputs")
 
     return final_output
 
-print(connect_outputs("BRCA1"))
+print(connect_outputs("CYP2C19*2"))
