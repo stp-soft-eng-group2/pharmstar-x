@@ -23,6 +23,7 @@ This function loads the Pharmvar json database into memory
 
 Outputs the data structure as the variable data
     """
+    
     # defaults the path to start from the script's directory
     file_path = Path(__file__).parent.joinpath(path_to_dataset)
     logger.info("Loading PharmVar dataset from %s", file_path)
@@ -50,7 +51,7 @@ Outputs the data structure as the variable data
         raise
 
 
-def search_star(data, inp=None):
+def search_star(data, inp):
 
     """
 This function searches the Pharmvar local json database and collates information.
@@ -58,17 +59,19 @@ If the user cannot find their data in the local database, Pharmvar API is called
 
 Input parameter "data" is the loaded Pharmvar output of the data_load() function
 
+Input parameter "inp" is the star allele being searched for.
+
 The output is the allele found as a result of the search
     """
     n = 0 # sets the counter to 0
-    if inp is None:
-        inp = input("Enter the Star allele or name: ") # saves the input as the variable inp
     
-    # if the user inputs an integer, a number is outputted
-    if type(inp) == int:
-        inp = str(inp)
+    # if the user inputs a a string, its made uppercase
+    # otherwise it is made into a string and then made uppercase
+    if type(inp) == str:
+        inp = inp.upper()
+    else:
+        inp = str(inp).upper()
 
-    inp = inp.upper()
     logger.info("Searching for star allele: %s", inp)
 
     # iterates through the allele array to search alleles seperately as an object
@@ -242,33 +245,3 @@ def validator_connector(interesting_var_info):
                 validator_search_vars.append(var["hgvs"])
 
         return json.dumps(validator_search_vars)
-
-def main():
-    """
-This function controls the scripts output and when it is called
-This prevents code being run from the top of the script to the bottom.
-
-The output is the collection of outputs from the functions called.
-    """
-    logger.info("Starting Pharm_var pipeline")
-
-     # prints the filtered data for the allele the user inputs
-    filtered_allele = filter(search_star(data_load("data/pharmvar_dataset.json")),
-        'alleleName', 'geneSymbol', 'pvId', 'function', 'hgvs',
-        'variants', 'url', 'references'    
-    )
-
-    print("")
-    print(filtered_allele[0:5])
-    print("\n\n")
-    print(variant_filtered(filtered_allele))
-    print("\n\n")
-    print(filtered_allele[6:])
-    print("\n\n")
-    print(validator_connector(variant_filtered(filtered_allele)))
-    logger.info("Finished Pharm_var pipeline")
-
-
-# safe guard that automatically runs the main function if the main script is called
-if __name__ == '__main__':
-    main()

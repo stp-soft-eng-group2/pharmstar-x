@@ -50,5 +50,7 @@ def connect_outputs(allele):
         logger.error("VariantValidator error for '%s': %s", allele, err, exc_info=True)
         final_output["validated_variants"] = "Currently un-accessible"
         final_output["validator_error"] = str(err)
+    
+    logger.info("Completed pipeline outputs")
 
     return final_output
