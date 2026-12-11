@@ -54,17 +54,31 @@ def get_guidelines(chemical_id, gene_id):
                 headers=headers,
                 timeout=30
             )
+            # this logs info level if no match response from a source
+            # but wont raise error and stop process
+            if response.status_code == 404:
+                logger.info(
+                    "No %s guidelines match chemical %s and gene %s",
+                    source.upper(),
+                    chemical_id,
+                    gene_id
+                )
+                continue
 
             response.raise_for_status()
 
             data = response.json()
 
+        #this raises except for other errors than 404
         except requests.RequestException:
             logger.exception(
-                "ClinPGx guideline request failed for: %s and %s",chemical_id,gene_id)
+                "ClinPGx guideline request failed for: %s and %s",
+                chemical_id,
+                gene_id
+            )
             raise
 
-        #had ai fix for me due to an error if file returns empty url, added a loop, if not return[]
+        #had ai fix an error if file returns empty url, added a loop, if not return[]
         for record in data['data']:
             literature_file = next(
                 (
@@ -83,7 +97,15 @@ def get_guidelines(chemical_id, gene_id):
                 'related_gene': record['relatedGenes']
             })
     
-    logger.info("API request successfully obtained guideline records")
+    if guideline_list:
+        logger.info("API request successfully obtained guideline records")
+    else:
+        # logs as error if no source provided guideline, return []
+        logger.warning(
+            "No CPIC or DPWG guidelines found for chemical %s and gene %s",
+            chemical_id,
+            gene_id
+        )
     
     return guideline_list
 

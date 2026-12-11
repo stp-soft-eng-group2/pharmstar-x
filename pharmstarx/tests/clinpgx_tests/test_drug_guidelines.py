@@ -5,13 +5,15 @@ from pgx_search_app.clinpgx.drug_guidelines import get_guidelines
 
 
 class FakeResponse:
-    def __init__(self, data, error=None):
+    # changed error to status_code as no longer exception error
+    def __init__(self, data=None, status_code=200):
         self.data = data
-        self.error = error
+        self.status_code = status_code
 
     def raise_for_status(self):
-        if self.error:
-            raise self.error
+        #if API status 404 , no matching criteria
+        if self.status_code >= 400:
+            raise requests.HTTPError(f"HTTP {self.status_code}")
 
     def json(self):
         return self.data
@@ -21,6 +23,7 @@ def test_search_guidelines_happy_path(monkeypatch):
     calls = []
 
     def fake_get(*, params, **kwargs):
+
         calls.append((params, kwargs))
         return FakeResponse({"data": [{
             "id": "guideline-1",
@@ -30,6 +33,7 @@ def test_search_guidelines_happy_path(monkeypatch):
             "relatedGenes": [],
         }]})
 
+    #fake API response
     monkeypatch.setattr(drug_guidelines.requests, "get", fake_get)
 
     result = get_guidelines("PA450704", "PA124")
@@ -43,14 +47,62 @@ def test_search_guidelines_happy_path(monkeypatch):
     assert calls[0][0]["relatedGenes.accessionId"] == "PA124"
 
 def test_search_guidelines_fail(monkeypatch):
+    # A server error (500) is unexpected = raise
     monkeypatch.setattr(
         drug_guidelines.requests,
         "get",
-        lambda **_: FakeResponse({}, requests.HTTPError("bad response")),
+        lambda **_: FakeResponse(status_code=500),
     )
 
-    with pytest.raises(requests.HTTPError, match="bad response"):
+    with pytest.raises(requests.HTTPError, match="500"):
         get_guidelines("PA450704", "PA125")
+
+
+def test_returns_available_guidelines_when_other_source_has_no_match(monkeypatch):
+    # CPIC (no match),  DPWG (match)
+    responses = iter([
+        FakeResponse({}, status_code=404),
+        FakeResponse({"data": [{
+            "id": "guideline-1",
+            "name": "Example guideline",
+            "literature": [],
+            "relatedChemicals": [],
+            "relatedGenes": [],
+        }]}),
+    ])
+    # return the two responses in order, one for each source
+    monkeypatch.setattr(
+        drug_guidelines.requests,
+        "get",
+        lambda **_: next(responses)
+    )
+
+    result = get_guidelines("PA450704", "PA125")
+
+    # CPIC is skipped, but DPWG guideline is kept
+    assert [item["source"] for item in result] == ["dpwg"]
+
+
+def test_warns_and_returns_empty_when_both_sources_have_no_match(
+    monkeypatch,
+    caplog
+):
+    calls = []
+
+    def no_match(**kwargs):
+        #simulate no matching guidelines for each source
+        calls.append(kwargs)
+        return FakeResponse({}, status_code=404)
+
+    monkeypatch.setattr(drug_guidelines.requests, "get", no_match)
+
+    result = get_guidelines("PA450704", "PA125")
+
+    # both sources return no guidelines
+    assert result == []
+    assert len(calls) == 2
+    # caplog captures log messages so can check the final warning
+    assert "No CPIC or DPWG guidelines found" in caplog.text
 
 
 def test_output_structure(monkeypatch):

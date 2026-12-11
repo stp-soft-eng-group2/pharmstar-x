@@ -1,0 +1,19 @@
+import pytest
+from django.core.cache import cache
+
+
+@pytest.fixture(autouse=True)
+def isolated_cache(settings):
+    """Give every test its own empty in-memory cache.
+
+    This ensures tests never read or write the project's persistent cache.
+    """
+    settings.CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "pharmstarx-tests",
+        }
+    }
+    cache.clear()
+    yield
+    cache.clear()

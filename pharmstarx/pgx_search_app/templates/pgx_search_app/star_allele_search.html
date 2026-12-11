@@ -1,0 +1,109 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f7f3">
+  <title>Star Allele Search | PharmStar X</title>
+  <link rel="stylesheet" href="{% static 'pgx_search_app/style.css' %}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="wordmark" href="{% url 'star-allele-search' %}" aria-label="PharmStar X home">
+      <span class="wordmark-icon" aria-hidden="true">P</span>
+      <span>PharmStar <b>X</b></span>
+    </a>
+    <span class="topbar-note">PHARMACOGENOMICS <i></i> ALLELE LOOKUP</span>
+    <span class="demo-tag"><span></span> DEMO DATA</span>
+  </header>
+
+  <main class="page-shell">
+    <section class="intro" aria-labelledby="page-title">
+      <p class="eyebrow">STAR ALLELE SEARCH <span>01 / 01</span></p>
+      <h1 id="page-title">Find a star allele.</h1>
+      <p class="intro-copy">Explore a sample CYP2C19 lookup. Search by allele name to preview the result experience.</p>
+    </section>
+
+    <section class="search-panel" aria-label="Search star alleles">
+      <form method="post" action="{% url 'star-allele-search' %}">
+        {% csrf_token %}
+        <label for="allele-input">Star allele</label>
+        <div class="search-row">
+          <span class="gene-prefix" aria-hidden="true">CYP2C19</span>
+          <input
+            id="allele-input"
+            name="allele"
+            type="search"
+            value="{{ query }}"
+            placeholder="e.g. *2"
+            autocomplete="off"
+            aria-describedby="search-hint"
+            required
+          >
+          <button type="submit"><span>Search</span><span class="button-arrow" aria-hidden="true">↗</span></button>
+        </div>
+        <div class="search-meta">
+          <span id="search-hint">Enter an allele such as <b>*2</b> or <b>CYP2C19 *17</b></span>
+          <span class="examples-label">TRY A SAMPLE</span>
+        </div>
+      </form>
+      <div class="sample-links" aria-label="Sample alleles">
+        <form method="post" action="{% url 'star-allele-search' %}">
+          {% csrf_token %}<input type="hidden" name="allele" value="*1"><button type="submit">*1 <span>Reference</span></button>
+        </form>
+        <form method="post" action="{% url 'star-allele-search' %}">
+          {% csrf_token %}<input type="hidden" name="allele" value="*2"><button type="submit">*2 <span>Reduced</span></button>
+        </form>
+        <form method="post" action="{% url 'star-allele-search' %}">
+          {% csrf_token %}<input type="hidden" name="allele" value="*17"><button type="submit">*17 <span>Increased</span></button>
+        </form>
+      </div>
+    </section>
+
+    {% if result %}
+      <section class="result-section" aria-labelledby="result-heading" aria-live="polite">
+        <div class="result-heading-row">
+          <div>
+            <p class="eyebrow result-eyebrow">LOOKUP RESULT <span>MOCK RECORD</span></p>
+            <h2 id="result-heading">{{ result.gene }} <strong>{{ result.allele }}</strong></h2>
+          </div>
+          <span class="match-mark" aria-label="Demo match">✓</span>
+        </div>
+        <div class="result-lines">
+          <p><span>Gene</span><strong>{{ result.gene }}</strong></p>
+          <p><span>Star allele</span><strong>{{ result.allele }}</strong></p>
+          <p><span>Defining variant</span><strong class="variant-value">{{ result.variant }}</strong></p>
+          <p><span>Function</span><strong>{{ result.function }}</strong></p>
+          <p><span>Example phenotype</span><strong>{{ result.phenotype }}</strong></p>
+          <p><span>Evidence</span><strong>{{ result.evidence }}</strong></p>
+        </div>
+        <p class="result-disclaimer">Illustrative content only. Not a clinical interpretation.</p>
+      </section>
+    {% elif searched %}
+      <section class="empty-result" role="status" aria-live="polite">
+        <span class="empty-mark" aria-hidden="true">?</span>
+        <div>
+          <h2>No sample record found</h2>
+          <p>{{ message }}</p>
+          <p class="empty-note">This demo includes CYP2C19 *1, *2, and *17.</p>
+        </div>
+      </section>
+    {% else %}
+      <section class="welcome-state" aria-label="Search prompt">
+        <div class="orbit-mark" aria-hidden="true"><span>02</span><i></i></div>
+        <div>
+          <p class="welcome-kicker">A clearer path from allele to insight</p>
+          <p class="welcome-copy">Enter a CYP2C19 star allele above to see a sample PharmVar-style record.</p>
+        </div>
+        <span class="welcome-rule" aria-hidden="true"></span>
+      </section>
+    {% endif %}
+
+    <footer class="page-footer">
+      <span>PHARMSTAR X <i></i> UI PREVIEW</span>
+      <span>All records on this page are static demonstration data.</span>
+    </footer>
+  </main>
+</body>
+</html>
