@@ -102,3 +102,7 @@ def get_clinpgx_data(star_allele):
     logger.info("Successfully created ClinPGX dictionary for star allele %s", star_allele,)
 
     return output
+
+from pprint import pprint
+
+pprint(get_clinpgx_data("cyp2C19 * 5"))
