@@ -113,8 +113,8 @@ def search_summary_annotations(star_allele):
     """
 
     logger.info("Starting search for summary annotation..")
-    #remove whitespaces    
-    clean_allele = star_allele.strip()
+    #remove whitespaces and normalises star allele capitalisation    
+    clean_allele = "".join(star_allele.split()).upper()
 
     # separates * to use as inout in get_allele_summary function
     gene, separator, star = clean_allele.partition("*")
