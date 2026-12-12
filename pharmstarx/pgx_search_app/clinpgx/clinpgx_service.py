@@ -103,6 +103,4 @@ def get_clinpgx_data(star_allele):
 
     return output
 
-from pprint import pprint
 
-pprint(get_clinpgx_data("cyp2C19 * 5"))
