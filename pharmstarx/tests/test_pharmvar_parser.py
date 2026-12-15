@@ -24,8 +24,12 @@ def dataset():
 
 
 @pytest.fixture
-def pharmvar_api(monkeypatch):
-    """Stand-in for the PharmVar API so no test reaches the network."""
+def pharmvar_api(monkeypatch, settings):
+    """Stand-in for the PharmVar API, with the fallback switched on.
+
+    Returns the list of recorded calls and the list of alleles the fake API
+    serves. Set "error" on the calls list to make the request fail.
+    """
 
     class FakeResponse:
         def __init__(self, alleles):
@@ -37,13 +41,20 @@ def pharmvar_api(monkeypatch):
         def json(self):
             return self.alleles
 
-    calls = []
+    class Calls(list):
+        error = None
+
+    calls = Calls()
     alleles = []
 
     def fake_get(url, **kwargs):
-        calls.append(url)
+        calls.append({"url": url, **kwargs})
+        if calls.error:
+            raise calls.error
         return FakeResponse(alleles)
 
+    settings.PHARMVAR_API_FALLBACK = True
+    settings.PHARMVAR_API_KEY = "test-key"
     monkeypatch.setattr(pharmvar_parser.requests, "get", fake_get)
     return calls, alleles
 
@@ -129,12 +140,56 @@ def test_search_star_returns_unavailable_for_no_match(pharmvar_api):
 
 
 def test_search_star_finds_allele_from_api_fallback(pharmvar_api):
-    _, api_alleles = pharmvar_api
+    calls, api_alleles = pharmvar_api
     api_alleles.append({"alleleName": "CYP2C19*99"})
 
-    assert pharmvar_parser.search_star([{"alleleName": "CYP2C19*2"}], "CYP2C19*99") == {
+    assert pharmvar_parser.search_star([{"alleleName": "CYP2C19*2"}], "cyp2c19*99") == {
         "alleleName": "CYP2C19*99"
     }
+    assert calls[0]["url"] == pharmvar_parser.PHARMVAR_ALLELES_API_URL
+    assert calls[0]["headers"] == {"Api-Key": "test-key"}
+
+
+def test_api_fallback_is_off_by_default(pharmvar_api, settings):
+    calls, _ = pharmvar_api
+    settings.PHARMVAR_API_FALLBACK = False
+
+    assert pharmvar_parser.search_star([], "CYP2C19*99") == "Un_available"
+    assert calls == []
+
+
+def test_api_fallback_is_skipped_without_api_key(pharmvar_api, settings):
+    calls, _ = pharmvar_api
+    settings.PHARMVAR_API_KEY = None
+
+    assert pharmvar_parser.search_star([], "CYP2C19*99") == "Un_available"
+    assert calls == []
+
+
+def test_api_fallback_passes_timeout(pharmvar_api, settings):
+    calls, _ = pharmvar_api
+    settings.PHARMVAR_API_CONNECT_TIMEOUT = 3
+    settings.PHARMVAR_API_READ_TIMEOUT = 20
+
+    pharmvar_parser.search_pharmvar_api("CYP2C19*99")
+
+    assert calls[0]["timeout"] == (3, 20)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        pharmvar_parser.requests.Timeout("too slow"),
+        pharmvar_parser.requests.HTTPError("401 Unauthorized"),
+        ValueError("not JSON"),
+    ],
+)
+def test_api_fallback_errors_return_unavailable(pharmvar_api, error):
+    calls, _ = pharmvar_api
+    calls.error = error
+
+    assert pharmvar_parser.search_pharmvar_api("CYP2C19*99") == "Un_available"
+    assert len(calls) == 1
 
 
 # filter

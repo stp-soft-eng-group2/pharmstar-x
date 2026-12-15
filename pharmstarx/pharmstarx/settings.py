@@ -209,3 +209,14 @@ VARIANT_VALIDATOR_MAX_RETRIES = int(os.getenv("VARIANT_VALIDATOR_MAX_RETRIES", 1
 VARIANT_VALIDATOR_RETRY_BACKOFF = float(
     os.getenv("VARIANT_VALIDATOR_RETRY_BACKOFF", 2)
 )
+
+# PharmVar API, used only when an allele is not in the local dataset. Off by
+# default. Each call downloads every allele, which is slow.
+PHARMVAR_API_FALLBACK = os.getenv("PHARMVAR_API_FALLBACK", "false").lower() in {
+    "1",
+    "true",
+    "yes",
+}
+PHARMVAR_API_KEY = os.getenv("PHARM_VAR_API_KEY")
+PHARMVAR_API_CONNECT_TIMEOUT = float(os.getenv("PHARMVAR_API_CONNECT_TIMEOUT", 5))
+PHARMVAR_API_READ_TIMEOUT = float(os.getenv("PHARMVAR_API_READ_TIMEOUT", 60))
