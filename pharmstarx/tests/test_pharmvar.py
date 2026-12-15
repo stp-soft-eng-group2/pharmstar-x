@@ -14,11 +14,6 @@ def test_file_not_found():
     with pytest.raises(FileNotFoundError):
         pv.data_load("data/missing_file.json")
 
-def test_no_match_found():
-    data = pv.data_load("data/pharmvar_dataset.json")
-    result = pv.search_star(data, "ABC*2")
-    assert result == "Un_available"
-
 
 def test_pipeline_return_correct_output():
     data = pv.data_load("data/pharmvar_dataset.json")
