@@ -134,3 +134,32 @@ def test_request_exception_is_propagated(monkeypatch):
     with pytest.raises(requests.Timeout, match="timed out"):
         get_guidelines("PA450704", "PA124")
 
+
+# results, including "no guidelines", are cached so the API is called once
+@pytest.mark.parametrize("status_code", [200, 404])
+def test_guidelines_are_cached(monkeypatch, status_code):
+    calls = []
+
+    def fake_get(*, params, **kwargs):
+        calls.append(params["source"])
+        return FakeResponse({"data": []}, status_code=status_code)
+
+    monkeypatch.setattr(drug_guidelines.requests, "get", fake_get)
+
+    first = get_guidelines("PA450704", "PA124")
+    second = get_guidelines("PA450704", "PA124")
+
+    assert first == second == []
+    assert calls == ["cpic", "dpwg"]
+
+
+# failed requests are not cached, so the next search tries again
+def test_failed_guideline_request_is_not_cached(monkeypatch):
+    responses = [FakeResponse(status_code=500), FakeResponse({"data": []}), FakeResponse({"data": []})]
+    monkeypatch.setattr(drug_guidelines.requests, "get", lambda **_: responses.pop(0))
+
+    with pytest.raises(requests.HTTPError):
+        get_guidelines("PA450704", "PA124")
+
+    assert get_guidelines("PA450704", "PA124") == []
+    assert responses == []

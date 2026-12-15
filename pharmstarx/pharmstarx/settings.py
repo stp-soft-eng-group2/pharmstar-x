@@ -220,3 +220,8 @@ PHARMVAR_API_FALLBACK = os.getenv("PHARMVAR_API_FALLBACK", "false").lower() in {
 PHARMVAR_API_KEY = os.getenv("PHARM_VAR_API_KEY")
 PHARMVAR_API_CONNECT_TIMEOUT = float(os.getenv("PHARMVAR_API_CONNECT_TIMEOUT", 5))
 PHARMVAR_API_READ_TIMEOUT = float(os.getenv("PHARMVAR_API_READ_TIMEOUT", 60))
+
+# ClinPGx guideline API responses change rarely, so they are cached for a week.
+CLINPGX_GUIDELINE_CACHE_TTL = int(
+    os.getenv("CLINPGX_GUIDELINE_CACHE_TTL", 7 * 24 * 60 * 60)
+)

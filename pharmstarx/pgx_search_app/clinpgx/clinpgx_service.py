@@ -31,6 +31,8 @@ from .var_drug_summary import search_summary_annotations
 from .drug_guidelines import get_guidelines
 import logging
 
+import requests
+
 logger = logging.getLogger(__name__)
 
 def get_clinpgx_data(star_allele):
@@ -60,7 +62,10 @@ def get_clinpgx_data(star_allele):
             "phenotype_category": record["Phenotype Category"],
             "summary_annotation": record["Allele Matches"],
             "drug_labels": [],
-            "guidelines": []
+            "guidelines": [],
+            # True when the guideline API could not be reached for this drug,
+            # so "no guidelines" and "could not check" can be told apart.
+            "guidelines_unavailable": False,
         }
         #combine variant summary and extract drug and gene record
         output["variant_summary"].append(clean_summary)
@@ -86,10 +91,16 @@ def get_clinpgx_data(star_allele):
         )
 
         for relationship in relationships:
-            guidelines_record = get_guidelines(
-                    relationship["Chemical_id"],
-                    relationship["Gene_id"]
-                )
+            try:
+                guidelines_record = get_guidelines(
+                        relationship["Chemical_id"],
+                        relationship["Gene_id"]
+                    )
+            except requests.RequestException:
+                # get_guidelines has already logged the error; carry on with
+                # the other drugs rather than failing the whole search.
+                clean_summary["guidelines_unavailable"] = True
+                continue
 
             for record in guidelines_record:
                 logger.info("Obtaining guideline info...")

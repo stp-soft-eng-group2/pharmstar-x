@@ -1,4 +1,5 @@
 import pytest
+import requests
 
 from pgx_search_app.clinpgx import clinpgx_service
 from pgx_search_app.clinpgx.clinpgx_service import get_clinpgx_data
@@ -41,6 +42,7 @@ def test_clinpgx_happy_path(monkeypatch):
             "title": "Clopidogrel and CYP2C19",
             "literature_link": "https://example.test/guideline.pdf",
         }],
+        "guidelines_unavailable": False,
     }]
 
 
@@ -79,3 +81,41 @@ def test_empty_related_records_are_supported(monkeypatch):
 
     assert result["variant_summary"][0]["drug_labels"] == []
     assert result["variant_summary"][0]["guidelines"] == []
+    assert result["variant_summary"][0]["guidelines_unavailable"] is False
+
+
+def test_guideline_api_failure_does_not_fail_search(monkeypatch):
+    records = [
+        {
+            "Gene": "CYP2C19",
+            "Drug(s)": drug,
+            "Level of Evidence": "1A",
+            "Phenotype Category": "Toxicity",
+            "Allele Matches": [],
+        }
+        for drug in ["clopidogrel", "citalopram"]
+    ]
+
+    def guidelines(chemical_id, gene_id):
+        if chemical_id == "clopidogrel":
+            raise requests.Timeout("request timed out")
+        return [{
+            "source": "cpic",
+            "guideline_title": "Citalopram and CYP2C19",
+            "literature_file": None,
+        }]
+
+    monkeypatch.setattr(clinpgx_service, "search_summary_annotations", lambda _: records)
+    monkeypatch.setattr(clinpgx_service, "get_drug_label_information", lambda *_: [])
+    monkeypatch.setattr(clinpgx_service, "get_relationship", lambda drug, gene: [{
+        "Chemical_id": drug,
+        "Gene_id": "PA124",
+    }])
+    monkeypatch.setattr(clinpgx_service, "get_guidelines", guidelines)
+
+    clopidogrel, citalopram = get_clinpgx_data("CYP2C19*2")["variant_summary"]
+
+    assert clopidogrel["guidelines"] == []
+    assert clopidogrel["guidelines_unavailable"] is True
+    assert citalopram["guidelines"][0]["title"] == "Citalopram and CYP2C19"
+    assert citalopram["guidelines_unavailable"] is False
