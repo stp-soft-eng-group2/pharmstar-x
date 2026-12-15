@@ -17,3 +17,9 @@ def isolated_cache(settings):
     cache.clear()
     yield
     cache.clear()
+
+
+@pytest.fixture(autouse=True)
+def no_pharmvar_api(settings):
+    """Keep the PharmVar API fallback off, even if .env turns it on."""
+    settings.PHARMVAR_API_FALLBACK = False

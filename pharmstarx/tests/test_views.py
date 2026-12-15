@@ -20,28 +20,31 @@ def test_search_page_renders_initial_state(client):
     assertContains(response, 'name="allele"')
 
 
-def test_known_allele_returns_paragraph_fields(client):
+def test_known_allele_shows_pharmvar_record(client):
     response = client.post(HOME, {"allele": "*2"})
 
-    assertContains(response, "CYP2C19")
-    assertContains(response, "NM_000769.4:c.681G&gt;A")
+    assertContains(response, "CYP2C19*2")
     assertContains(response, "No function")
-    assertContains(response, "Illustrative content only. Not a clinical interpretation.")
+    assertContains(response, "https://www.pharmvar.org/haplotype/PV00599")
+    assertContains(response, "rs4244285")
+    assertContains(response, "NC_000010.10:g.96541616G&gt;A")
+    assertContains(response, "Not a clinical interpretation.")
     assertContains(response, 'class="result-lines"')
+    assertContains(response, 'class="variant-table"')
 
 
 def test_accepts_gene_prefix_and_case_insensitively(client):
     response = client.post(HOME, {"allele": "cyp2c19 *17"})
 
+    assertContains(response, "CYP2C19*17")
     assertContains(response, "Increased function")
-    assertContains(response, "Example phenotype: ultrarapid metabolizer")
 
 
 def test_unknown_allele_shows_not_found(client):
     response = client.post(HOME, {"allele": "*99"})
 
-    assertContains(response, "No sample record found")
-    assertContains(response, "CYP2C19 *99")
+    assertContains(response, "No record found")
+    assertContains(response, "No PharmVar record found for CYP2C19 *99.")
 
 
 def test_invalid_input_shows_format_hint(client):

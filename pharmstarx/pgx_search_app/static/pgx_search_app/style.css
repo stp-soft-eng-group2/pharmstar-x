@@ -146,6 +146,14 @@ h1 {
 .result-lines p span { color: var(--muted); font-size: 12px; }
 .result-lines p strong { font-size: 13px; font-weight: 600; }
 .variant-value { font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace; font-size: 12px !important; overflow-wrap: anywhere; }
+.result-lines a, .variant-table a { color: var(--green); }
+.result-subheading { margin: 22px 0 8px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.result-note { margin: 0; color: var(--muted); font-size: 13px; }
+.table-scroll { overflow-x: auto; }
+.variant-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.variant-table th { padding: 8px 10px 8px 0; color: var(--muted); font-size: 12px; font-weight: 500; text-align: left; border-bottom: 1px solid #e8eeea; }
+.variant-table td { padding: 10px 10px 10px 0; border-bottom: 1px solid #e8eeea; vertical-align: top; }
+.variant-table tr:last-child td { border-bottom: 0; }
 .result-disclaimer { margin: 14px 0 0; padding-top: 12px; color: #8b5a48; border-top: 1px dashed #e6c6b7; font-size: 11px; }
 
 .empty-result { display: flex; align-items: flex-start; gap: 14px; }
