@@ -16,17 +16,27 @@ should only need a change here and in the template, not to the view.
 """
 
 import re
+from functools import cache
 
 from pgx_search_app import pharmvar_parser as pv
 from pgx_search_app.connect import get_pharmvar_data
 
-# Until any gene is supported: accepts "*2", "*17A" or "CYP2C19 *2",
-# case insensitive.
-GENE = "CYP2C19"
-ALLELE_PATTERN = re.compile(r"(?:CYP2C19\s*)?(\*\d+[A-Za-z]?)", re.IGNORECASE)
+# Gene symbol then star allele, case insensitive, with optional space:
+# "CYP2D6*4", "cyp2c19 *17" or a sub-allele such as "CYP2D6*4.001".
+ALLELE_PATTERN = re.compile(r"([A-Z][A-Z0-9]*)\s*(\*\d+(?:\.\d+)?)", re.IGNORECASE)
 
-EMPTY_QUERY_MESSAGE = "Enter a CYP2C19 star allele to search."
-INVALID_QUERY_MESSAGE = "Enter an allele such as *2 or CYP2C19 *17."
+EMPTY_QUERY_MESSAGE = "Enter a gene and star allele to search."
+INVALID_QUERY_MESSAGE = "Enter a gene and star allele, such as CYP2C19*2 or CYP2D6 *4."
+
+# Shown as one-click searches on the page: a spread of genes and functions,
+# plus a sub-allele.
+SAMPLE_ALLELES = (
+    "CYP2C19*2",
+    "CYP2C19*17",
+    "CYP2D6*4",
+    "CYP2C9*2",
+    "CYP2D6*4.001",
+)
 
 # Field order expected by pharmvar_parser.variant_filtered, which reads
 # "variants" at index 5 of the filtered list.
@@ -54,9 +64,39 @@ NOT_AVAILABLE = "Not available"
 
 
 def parse_allele_query(query):
-    """Return the star allele from the search text (e.g. "*2"), or None."""
+    """Return (gene, star allele) from the search text, e.g. ("CYP2D6", "*4").
+
+    The gene is uppercased. Returns None if the text does not match a star allele.
+    """
     match = ALLELE_PATTERN.fullmatch(query.strip())
-    return match.group(1) if match else None
+    if not match:
+        return None
+    gene, allele = match.groups()
+    return gene.upper(), allele
+
+
+@cache
+def known_genes():
+    """Gene symbols in the PharmVar dataset, sorted.
+
+    Worked out once per process, like the dataset itself. Tests that replace
+    the dataset must call known_genes.cache_clear().
+    """
+    return tuple(sorted({allele["geneSymbol"] for allele in get_pharmvar_data()}))
+
+
+def sample_alleles():
+    """The sample searches with their function, for the sample buttons.
+
+    Returns a list of {"name", "function"} dicts; a sample missing from the
+    dataset is left out.
+    """
+    samples = []
+    for name in SAMPLE_ALLELES:
+        record, _ = find_allele(name)
+        if record:
+            samples.append({"name": name, "function": record["function"]})
+    return samples
 
 
 def build_record(allele):
@@ -100,11 +140,16 @@ def find_allele(query):
     if not query.strip():
         return None, EMPTY_QUERY_MESSAGE
 
-    allele = parse_allele_query(query)
-    if allele is None:
+    parsed = parse_allele_query(query)
+    if parsed is None:
         return None, INVALID_QUERY_MESSAGE
 
-    found = pv.search_star(get_pharmvar_data(), f"{GENE}{allele}")
+    gene, allele = parsed
+    genes = known_genes()
+    if gene not in genes:
+        return None, f"{gene} is not in the PharmVar dataset. Genes available: {', '.join(genes)}."
+
+    found = pv.search_star(get_pharmvar_data(), f"{gene}{allele}")
     if found == "Un_available":
-        return None, f"No PharmVar record found for {GENE} {allele}."
+        return None, f"No PharmVar record found for {gene}{allele}."
     return build_record(found), ""

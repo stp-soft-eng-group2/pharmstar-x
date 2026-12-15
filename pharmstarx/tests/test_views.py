@@ -21,7 +21,7 @@ def test_search_page_renders_initial_state(client):
 
 
 def test_known_allele_shows_pharmvar_record(client):
-    response = client.post(HOME, {"allele": "*2"})
+    response = client.post(HOME, {"allele": "CYP2C19*2"})
 
     assertContains(response, "CYP2C19*2")
     assertContains(response, "No function")
@@ -41,19 +41,40 @@ def test_accepts_gene_prefix_and_case_insensitively(client):
 
 
 def test_unknown_allele_shows_not_found(client):
-    response = client.post(HOME, {"allele": "*99"})
+    response = client.post(HOME, {"allele": "CYP2C19*99"})
 
     assertContains(response, "No record found")
-    assertContains(response, "No PharmVar record found for CYP2C19 *99.")
+    assertContains(response, "No PharmVar record found for CYP2C19*99.")
 
 
 def test_invalid_input_shows_format_hint(client):
     response = client.post(HOME, {"allele": "not an allele"})
 
-    assertContains(response, "Enter an allele such as *2 or CYP2C19 *17.")
+    assertContains(response, "Enter a gene and star allele, such as CYP2C19*2 or CYP2D6 *4.")
 
 
 def test_empty_input_asks_for_an_allele(client):
     response = client.post(HOME, {"allele": "   "})
 
-    assertContains(response, "Enter a CYP2C19 star allele to search.")
+    assertContains(response, "Enter a gene and star allele to search.")
+
+
+def test_searches_other_genes(client):
+    response = client.post(HOME, {"allele": "cyp2d6 *4"})
+
+    assertContains(response, "CYP2D6*4")
+    assertContains(response, "Activity score")
+
+
+def test_unknown_gene_lists_available_genes(client):
+    response = client.post(HOME, {"allele": "ABC1*2"})
+
+    assertContains(response, "ABC1 is not in the PharmVar dataset.")
+    assertContains(response, "CYP2D6")
+
+
+def test_sample_buttons_search_real_alleles(client):
+    response = client.get(HOME)
+
+    assertContains(response, 'name="allele" value="CYP2D6*4"')
+    assertContains(response, "Decreased function")
