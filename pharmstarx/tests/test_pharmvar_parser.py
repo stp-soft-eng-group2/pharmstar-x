@@ -5,12 +5,82 @@ import pytest
 
 from pgx_search_app import pharmvar_parser
 
+# Field order expected by variant_filtered, which reads "variants" at index 5.
+ALLELE_FIELDS = (
+    "alleleName",
+    "geneSymbol",
+    "pvId",
+    "function",
+    "hgvs",
+    "variants",
+    "url",
+    "references",
+)
 
-def test_data_load_reads_project_dataset():
-    result = pharmvar_parser.data_load("data/pharmvar_dataset.json")
 
-    assert result
-    assert isinstance(result, list)
+@pytest.fixture(scope="module")
+def dataset():
+    return pharmvar_parser.data_load("data/pharmvar_dataset.json")
+
+
+@pytest.fixture
+def pharmvar_api(monkeypatch):
+    """Stand-in for the PharmVar API so no test reaches the network."""
+
+    class FakeResponse:
+        def __init__(self, alleles):
+            self.alleles = alleles
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self.alleles
+
+    calls = []
+    alleles = []
+
+    def fake_get(url, **kwargs):
+        calls.append(url)
+        return FakeResponse(alleles)
+
+    monkeypatch.setattr(pharmvar_parser.requests, "get", fake_get)
+    return calls, alleles
+
+
+def make_variant(variant_id, hgvs, position="", reference_collections=()):
+    return {
+        "hgvs": hgvs,
+        "variantId": variant_id,
+        "rsId": f"rs{variant_id}",
+        "position": position,
+        "impact": "splice defect",
+        "variantFrequency": None,
+        "referenceCollections": list(reference_collections),
+        "url": f"https://www.pharmvar.org/variant/{variant_id}",
+        "extra": "dropped by variant_filtered",
+    }
+
+
+def make_allele(variants):
+    return {
+        "alleleName": "CYP2C19*2",
+        "geneSymbol": "CYP2C19",
+        "pvId": "PV00001",
+        "function": "no function",
+        "hgvs": "NC_000010.11:g.94781859G>A",
+        "variants": variants,
+        "url": "https://www.pharmvar.org/haplotype/1",
+        "references": [],
+    }
+
+
+# data_load
+
+
+def test_data_load_reads_project_dataset(dataset):
+    assert isinstance(dataset, list)
+    assert len(dataset) > 0
 
 
 def test_data_load_propagates_missing_file():
@@ -25,18 +95,49 @@ def test_data_load_propagates_invalid_json(monkeypatch):
         pharmvar_parser.data_load("invalid.json")
 
 
-def test_search_star_finds_case_insensitive_input(monkeypatch):
-    dataset = [{"alleleName": "CYP2C19*2"}]
-    monkeypatch.setattr("builtins.input", lambda _: "cyp2c19*2")
+@pytest.mark.parametrize("content", ["", "   \n", "[]"])
+def test_data_load_rejects_empty_dataset(monkeypatch, content):
+    monkeypatch.setattr("builtins.open", lambda *args, **kwargs: io.StringIO(content))
 
-    assert pharmvar_parser.search_star(dataset) == dataset[0]
+    with pytest.raises(pharmvar_parser.EmptyDatasetError):
+        pharmvar_parser.data_load("empty.json")
 
 
-def test_search_star_returns_unavailable_for_no_match(monkeypatch):
-    monkeypatch.setattr("builtins.input", lambda _: "CYP2C19*99")
+# search_star
 
-    assert pharmvar_parser.search_star([{"alleleName": "CYP2C19*2"}]) == "Un_available"
-    assert pharmvar_parser.search_star([]) == "Un_available"
+
+def test_search_star_finds_case_insensitive_input(pharmvar_api):
+    dataset = [{"alleleName": "CYP2C19*1"}, {"alleleName": "CYP2C19*2"}]
+
+    assert pharmvar_parser.search_star(dataset, "cyp2c19*2") == dataset[1]
+    assert pharmvar_api[0] == []
+
+
+def test_search_star_finds_allele_in_project_dataset(dataset):
+    result = pharmvar_parser.search_star(dataset, "CYP2C19*2")
+
+    assert result["alleleName"] == "CYP2C19*2"
+    assert result["geneSymbol"] == "CYP2C19"
+
+
+def test_search_star_returns_unavailable_for_no_match(pharmvar_api):
+    calls, _ = pharmvar_api
+
+    assert pharmvar_parser.search_star([{"alleleName": "CYP2C19*2"}], "CYP2C19*99") == "Un_available"
+    assert pharmvar_parser.search_star([], "CYP2C19*99") == "Un_available"
+    assert len(calls) == 2
+
+
+def test_search_star_finds_allele_from_api_fallback(pharmvar_api):
+    _, api_alleles = pharmvar_api
+    api_alleles.append({"alleleName": "CYP2C19*99"})
+
+    assert pharmvar_parser.search_star([{"alleleName": "CYP2C19*2"}], "CYP2C19*99") == {
+        "alleleName": "CYP2C19*99"
+    }
+
+
+# filter
 
 
 def test_filter_returns_requested_fields():
@@ -53,12 +154,76 @@ def test_filter_propagates_missing_field():
         pharmvar_parser.filter({"alleleName": "CYP2C19*2"}, "geneSymbol")
 
 
-def test_main_prints_filtered_result(monkeypatch, capsys):
-    expected = [{"alleleName": "CYP2C19*2"}]
-    monkeypatch.setattr(pharmvar_parser, "data_load", lambda _: [])
-    monkeypatch.setattr(pharmvar_parser, "search_star", lambda _: {})
-    monkeypatch.setattr(pharmvar_parser, "filter", lambda *_: expected)
+def test_filter_passes_unavailable_through():
+    assert pharmvar_parser.filter("Un_available", "alleleName") == "Un_available"
 
-    pharmvar_parser.main()
 
-    assert capsys.readouterr().out.strip() == str(expected)
+# variant_filtered
+
+
+def test_variant_filtered_dedupes_and_orders_by_reference_quality():
+    grch38 = make_variant(1, "NC_000010.11:g.1A>G", reference_collections=["GRCh38"])
+    grch37_duplicate = make_variant(1, "NC_000010.10:g.1A>G", reference_collections=["GRCh37"])
+    positioned = make_variant(2, "NG_008384.3:g.2A>G", position="NC_000010.11:g.2A>G")
+    positioned_duplicate = make_variant(2, "NM_000769.4:c.2A>G", position="NC_000010.11:g.2A>G")
+    unplaced = make_variant(3, "NM_000769.4:c.3A>G")
+    unplaced_duplicate = make_variant(3, "NM_000769.4:c.3A>G")
+    filtered = pharmvar_parser.filter(
+        make_allele(
+            [
+                grch38,
+                grch37_duplicate,
+                positioned,
+                positioned_duplicate,
+                unplaced,
+                unplaced_duplicate,
+            ]
+        ),
+        *ALLELE_FIELDS,
+    )
+
+    variants = pharmvar_parser.variant_filtered(filtered)
+
+    # GRCh37/38 first, then variants with no NC_ reference, then those with an NC_ position.
+    assert [variant["variantId"] for variant in variants] == [1, 3, 2]
+    assert variants[0]["hgvs"] == "NC_000010.11:g.1A>G"
+    assert "extra" not in variants[0]
+
+
+def test_variant_filtered_passes_unavailable_through():
+    assert pharmvar_parser.variant_filtered("Un_available") == "Un-available"
+
+
+# validator_connector
+
+
+def test_validator_connector_prefers_nc_hgvs_then_nc_position():
+    variants = [
+        make_variant(1, "NC_000010.11:g.1A>G"),
+        make_variant(2, "NG_008384.3:g.2A>G", position="NC_000010.11:g.2A>G"),
+        make_variant(3, "NM_000769.4:c.3A>G"),
+    ]
+
+    assert json.loads(pharmvar_parser.validator_connector(variants)) == [
+        "NC_000010.11:g.1A>G",
+        "NC_000010.11:g.2A>G",
+        "NM_000769.4:c.3A>G",
+    ]
+
+
+def test_validator_connector_passes_unavailable_through():
+    assert pharmvar_parser.validator_connector("Un-available") == "Un-available"
+
+
+# Whole parser pipeline on the real dataset
+
+
+def test_pipeline_returns_validator_input_for_real_allele(dataset):
+    allele = pharmvar_parser.search_star(dataset, "CYP2C19*2")
+    filtered = pharmvar_parser.filter(allele, *ALLELE_FIELDS)
+    variants = pharmvar_parser.variant_filtered(filtered)
+    payload = json.loads(pharmvar_parser.validator_connector(variants))
+
+    assert len(filtered) == len(ALLELE_FIELDS)
+    assert len(variants) == 3
+    assert all(hgvs.startswith("NC_") for hgvs in payload)
