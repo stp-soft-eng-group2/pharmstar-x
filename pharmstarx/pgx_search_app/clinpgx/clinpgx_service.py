@@ -35,11 +35,15 @@ import requests
 
 logger = logging.getLogger(__name__)
 
-def get_clinpgx_data(star_allele):
+def get_clinpgx_data(star_allele, include_guidelines=True):
     """
     This functin runs all the individual clinpgx modules as 'an API request response'
     and collates the relevant information for one star allele
     into json formatted file
+
+    With include_guidelines=False the relationships file and the guideline
+    API are skipped, which makes the call much faster; "guidelines" is then
+    None (not checked) rather than [] (none found).
     """
     logger.info("Creating ClinPGX dictionary..")
     #creates the dictionary output format
@@ -60,9 +64,11 @@ def get_clinpgx_data(star_allele):
             "drug": record["Drug(s)"],
             "level_of_evidence": record["Level of Evidence"],
             "phenotype_category": record["Phenotype Category"],
+            "phenotypes": record.get("Phenotype(s)", ""),
+            "url": record.get("URL", ""),
             "summary_annotation": record["Allele Matches"],
             "drug_labels": [],
-            "guidelines": [],
+            "guidelines": [] if include_guidelines else None,
             # True when the guideline API could not be reached for this drug,
             # so "no guidelines" and "could not check" can be told apart.
             "guidelines_unavailable": False,
@@ -84,6 +90,9 @@ def get_clinpgx_data(star_allele):
                 "source": record["Source"],
                 "PGX Level": record["Testing Level"]
             })
+        if not include_guidelines:
+            continue
+
         #combine guidelines through relationship records
         relationships = get_relationship(
             drug_name,

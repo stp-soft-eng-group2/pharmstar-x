@@ -10,8 +10,14 @@ Record fields the template uses today:
 
 Each entry in "variants" has: hgvs, rs_id, impact, reference, url.
 
-These are a starting set, not the final list of fields to display. ClinPGx
-drug information and VariantValidator results will add more. Adding a field
+ClinPGx drug annotations, strongest evidence first, split into
+"drug_annotations" (Levels 1A to 2B) and "more_drug_annotations" (Levels 3, 4
+and unknown). Each entry has: drug, evidence_level, evidence_group,
+phenotype_category, phenotypes, annotation_text, url.
+"drug_annotations_unavailable" is True when ClinPGx could not be searched.
+
+These are a starting set, not the final list of fields to display.
+VariantValidator results will add more. Adding a field
 should only need a change here and in the template, not to the view.
 """
 
@@ -19,7 +25,13 @@ import re
 from functools import cache
 
 from pgx_search_app import pharmvar_parser as pv
+from pgx_search_app.clinpgx.clinpgx_service import get_clinpgx_data
 from pgx_search_app.connect import get_pharmvar_data
+from pgx_search_app.services.clinpgx_levels import (
+    MAIN_EVIDENCE_LEVELS,
+    evidence_group,
+    evidence_rank,
+)
 
 # Gene symbol then star allele, case insensitive, with optional space:
 # "CYP2D6*4", "cyp2c19 *17" or a sub-allele such as "CYP2D6*4.001".
@@ -93,9 +105,10 @@ def sample_alleles():
     """
     samples = []
     for name in SAMPLE_ALLELES:
-        record, _ = find_allele(name)
-        if record:
-            samples.append({"name": name, "function": record["function"]})
+        # PharmVar only: find_allele would also search ClinPGx on every page load.
+        found = pv.search_star(get_pharmvar_data(), name)
+        if found != "Un_available":
+            samples.append({"name": name, "function": build_record(found)["function"]})
     return samples
 
 
@@ -130,6 +143,43 @@ def build_record(allele):
     }
 
 
+def find_drug_annotations(allele_name):
+    """ClinPGx drug annotations for an allele such as "CYP2C19*2".
+
+    Returns (main, more, unavailable): rows for Levels 1A to 2B, rows for
+    weaker or unknown levels, and True if ClinPGx could not be searched.
+    Guidelines are not fetched here.
+    """
+    try:
+        clinpgx = get_clinpgx_data(allele_name, include_guidelines=False)
+    except ValueError:
+        # get_clinpgx_data logs the invalid allele name.
+        return [], [], True
+
+    rows = [
+        {
+            "drug": summary["drug"],
+            "evidence_level": summary["level_of_evidence"],
+            "evidence_group": evidence_group(summary["level_of_evidence"]),
+            "phenotype_category": summary["phenotype_category"],
+            # ClinPGx separates them with ";" and no space
+            "phenotypes": "; ".join(
+                part.strip() for part in summary["phenotypes"].split(";") if part.strip()
+            ),
+            "annotation_text": " ".join(
+                match["Annotation Text"] for match in summary["summary_annotation"]
+            ),
+            "url": summary["url"],
+        }
+        for summary in clinpgx["variant_summary"]
+    ]
+    rows.sort(key=lambda row: (evidence_rank(row["evidence_level"]), row["drug"].lower()))
+
+    main = [row for row in rows if row["evidence_level"] in MAIN_EVIDENCE_LEVELS]
+    more = [row for row in rows if row["evidence_level"] not in MAIN_EVIDENCE_LEVELS]
+    return main, more, False
+
+
 def find_allele(query):
     """Look up the allele typed into the search box.
 
@@ -152,4 +202,11 @@ def find_allele(query):
     found = pv.search_star(get_pharmvar_data(), f"{gene}{allele}")
     if found == "Un_available":
         return None, f"No PharmVar record found for {gene}{allele}."
-    return build_record(found), ""
+
+    record = build_record(found)
+    (
+        record["drug_annotations"],
+        record["more_drug_annotations"],
+        record["drug_annotations_unavailable"],
+    ) = find_drug_annotations(record["allele_name"])
+    return record, ""

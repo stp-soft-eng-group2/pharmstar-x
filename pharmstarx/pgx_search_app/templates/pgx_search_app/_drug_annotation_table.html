@@ -1,0 +1,27 @@
+<div class="table-scroll">
+  <table class="drug-table">
+    <thead>
+      <tr>
+        <th scope="col">Drug</th>
+        <th scope="col">Evidence</th>
+        <th scope="col">Category</th>
+        <th scope="col">Disease / phenotype</th>
+        <th scope="col">Annotation</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          <th scope="row">{{ row.drug }}</th>
+          <td><span class="evidence-badge evidence-{{ row.evidence_group|lower }}">{{ row.evidence_level }} <small>{{ row.evidence_group }}</small></span></td>
+          <td>{{ row.phenotype_category|default:"-" }}</td>
+          <td>{{ row.phenotypes|default:"-" }}</td>
+          <td class="annotation-text">
+            {{ row.annotation_text|default:"No annotation text." }}
+            {% if row.url %}<a href="{{ row.url }}" target="_blank" rel="noopener noreferrer">ClinPGx</a>{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

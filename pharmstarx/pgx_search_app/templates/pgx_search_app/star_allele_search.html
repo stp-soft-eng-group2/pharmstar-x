@@ -91,9 +91,9 @@
                 {% for variant in result.variants %}
                   <tr>
                     <td class="variant-value">{% if variant.url %}<a href="{{ variant.url }}" target="_blank" rel="noopener noreferrer">{{ variant.hgvs }}</a>{% else %}{{ variant.hgvs }}{% endif %}</td>
-                    <td>{{ variant.rs_id|default:"–" }}</td>
-                    <td>{{ variant.impact|default:"–" }}</td>
-                    <td>{{ variant.reference|default:"–" }}</td>
+                    <td>{{ variant.rs_id|default:"-" }}</td>
+                    <td>{{ variant.impact|default:"-" }}</td>
+                    <td>{{ variant.reference|default:"-" }}</td>
                   </tr>
                 {% endfor %}
               </tbody>
@@ -101,6 +101,25 @@
           </div>
         {% else %}
           <p class="result-note">PharmVar lists no defining variants for this allele.</p>
+        {% endif %}
+
+        <h3 class="result-subheading">Drug annotations <span>ClinPGx</span></h3>
+        {% if result.drug_annotations_unavailable %}
+          <p class="result-note">ClinPGx drug information could not be loaded for this allele.</p>
+        {% elif not result.drug_annotations and not result.more_drug_annotations %}
+          <p class="result-note">ClinPGx has no drug annotations for {{ result.allele_name }}.{% if result.core_allele %} Try the core allele, {{ result.core_allele }}.{% endif %}</p>
+        {% else %}
+          {% if result.drug_annotations %}
+            {% include "pgx_search_app/_drug_annotation_table.html" with rows=result.drug_annotations %}
+          {% else %}
+            <p class="result-note">No Level 1 or 2 (high or moderate evidence) annotations.</p>
+          {% endif %}
+          {% if result.more_drug_annotations %}
+            <details class="more-annotations">
+              <summary>Show {{ result.more_drug_annotations|length }} lower-evidence annotation{{ result.more_drug_annotations|length|pluralize }} (Levels 3 and 4)</summary>
+              {% include "pgx_search_app/_drug_annotation_table.html" with rows=result.more_drug_annotations %}
+            </details>
+          {% endif %}
         {% endif %}
         <p class="result-disclaimer">For research and education. Not a clinical interpretation.</p>
       </section>

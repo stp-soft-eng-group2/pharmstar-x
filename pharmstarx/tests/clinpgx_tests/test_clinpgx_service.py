@@ -35,6 +35,8 @@ def test_clinpgx_happy_path(monkeypatch):
         "drug": "clopidogrel",
         "level_of_evidence": "1A",
         "phenotype_category": "Toxicity",
+        "phenotypes": "",
+        "url": "",
         "summary_annotation": [{"Genotype/Allele": "*2"}],
         "drug_labels": [{"source": "FDA", "PGX Level": "Actionable PGX"}],
         "guidelines": [{
@@ -119,3 +121,29 @@ def test_guideline_api_failure_does_not_fail_search(monkeypatch):
     assert clopidogrel["guidelines_unavailable"] is True
     assert citalopram["guidelines"][0]["title"] == "Citalopram and CYP2C19"
     assert citalopram["guidelines_unavailable"] is False
+
+
+def test_without_guidelines_skips_relationships_and_api(monkeypatch):
+    record = {
+        "Gene": "CYP2C19",
+        "Drug(s)": "clopidogrel",
+        "Level of Evidence": "1A",
+        "Phenotype Category": "Efficacy",
+        "Phenotype(s)": "Acute coronary syndrome",
+        "URL": "https://www.clinpgx.org/summaryAnnotation/1",
+        "Allele Matches": [],
+    }
+
+    def must_not_run(*args):
+        raise AssertionError("should not be called without guidelines")
+
+    monkeypatch.setattr(clinpgx_service, "search_summary_annotations", lambda _: [record])
+    monkeypatch.setattr(clinpgx_service, "get_drug_label_information", lambda *_: [])
+    monkeypatch.setattr(clinpgx_service, "get_relationship", must_not_run)
+    monkeypatch.setattr(clinpgx_service, "get_guidelines", must_not_run)
+
+    summary = get_clinpgx_data("CYP2C19*2", include_guidelines=False)["variant_summary"][0]
+
+    assert summary["guidelines"] is None
+    assert summary["phenotypes"] == "Acute coronary syndrome"
+    assert summary["url"] == "https://www.clinpgx.org/summaryAnnotation/1"

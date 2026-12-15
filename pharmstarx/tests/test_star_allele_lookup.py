@@ -39,8 +39,38 @@ def make_allele(**overrides):
     return allele
 
 
+def make_summary(drug, level, phenotypes="", texts=("Text.",)):
+    return {
+        "drug": drug,
+        "level_of_evidence": level,
+        "phenotype_category": "Efficacy",
+        "phenotypes": phenotypes,
+        "url": f"https://www.clinpgx.org/summaryAnnotation/{drug}",
+        "summary_annotation": [
+            {"Genotype/Allele": "*2", "Annotation Text": text} for text in texts
+        ],
+        "drug_labels": [],
+        "guidelines": None,
+        "guidelines_unavailable": False,
+    }
+
+
 @pytest.fixture
-def dataset(monkeypatch):
+def clinpgx(monkeypatch):
+    """Replace ClinPGx; returns the summaries it serves and the calls made."""
+    summaries = []
+    calls = []
+
+    def fake_clinpgx(allele_name, include_guidelines=True):
+        calls.append((allele_name, include_guidelines))
+        return {"star_allele": allele_name, "variant_summary": summaries}
+
+    monkeypatch.setattr(lookup, "get_clinpgx_data", fake_clinpgx)
+    return summaries, calls
+
+
+@pytest.fixture
+def dataset(monkeypatch, clinpgx):
     """Replace the PharmVar dataset with a small list the test can change."""
     alleles = [make_allele()]
     monkeypatch.setattr(lookup, "get_pharmvar_data", lambda: alleles)
@@ -110,6 +140,9 @@ def test_find_allele_builds_record_from_pharmvar(dataset):
                 "url": "https://www.pharmvar.org/variant/2",
             },
         ],
+        "drug_annotations": [],
+        "more_drug_annotations": [],
+        "drug_annotations_unavailable": False,
     }
 
 
@@ -208,3 +241,73 @@ def test_known_genes_is_worked_out_once(dataset):
 
     assert lookup.known_genes() is first
     assert first == ("CYP2C19",)
+
+
+def test_drug_annotations_are_sorted_and_split_by_evidence(dataset, clinpgx):
+    summaries, calls = clinpgx
+    summaries.extend([
+        make_summary("warfarin", "3"),
+        make_summary("Clopidogrel", "1A"),
+        make_summary("amitriptyline", "1A"),
+        make_summary("citalopram", "2B"),
+        make_summary("mystery", ""),
+        make_summary("tramadol", "4"),
+    ])
+
+    record, _ = lookup.find_allele("CYP2C19*2")
+
+    assert [row["drug"] for row in record["drug_annotations"]] == [
+        "amitriptyline", "Clopidogrel", "citalopram",
+    ]
+    assert [row["drug"] for row in record["more_drug_annotations"]] == [
+        "warfarin", "tramadol", "mystery",
+    ]
+    assert record["more_drug_annotations"][2]["evidence_group"] == "Unknown"
+    assert calls == [("CYP2C19*2", False)]
+
+
+def test_drug_annotation_row(dataset, clinpgx):
+    summaries, _ = clinpgx
+    summaries.append(
+        make_summary("clopidogrel", "1A", "Coronary Disease;Stroke ", ("First.", "Second."))
+    )
+
+    record, _ = lookup.find_allele("CYP2C19*2")
+
+    assert record["drug_annotations"] == [{
+        "drug": "clopidogrel",
+        "evidence_level": "1A",
+        "evidence_group": "High",
+        "phenotype_category": "Efficacy",
+        "phenotypes": "Coronary Disease; Stroke",
+        "annotation_text": "First. Second.",
+        "url": "https://www.clinpgx.org/summaryAnnotation/clopidogrel",
+    }]
+
+
+def test_drug_annotations_unavailable_when_clinpgx_rejects_allele(dataset, monkeypatch):
+    def invalid(allele_name, include_guidelines=True):
+        raise ValueError("wrong allele format")
+
+    monkeypatch.setattr(lookup, "get_clinpgx_data", invalid)
+
+    record, message = lookup.find_allele("CYP2C19*2")
+
+    assert message == ""
+    assert record["drug_annotations"] == []
+    assert record["more_drug_annotations"] == []
+    assert record["drug_annotations_unavailable"] is True
+
+
+def test_sample_alleles_do_not_search_clinpgx(dataset, clinpgx):
+    lookup.sample_alleles()
+
+    assert clinpgx[1] == []
+
+
+def test_find_allele_finds_real_drug_annotations():
+    record, _ = lookup.find_allele("CYP2C19*2")
+
+    drugs = [row["drug"] for row in record["drug_annotations"]]
+    assert "clopidogrel" in drugs
+    assert record["drug_annotations"][0]["evidence_level"] == "1A"

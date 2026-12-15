@@ -78,3 +78,20 @@ def test_sample_buttons_search_real_alleles(client):
 
     assertContains(response, 'name="allele" value="CYP2D6*4"')
     assertContains(response, "Decreased function")
+
+
+def test_result_shows_clinpgx_drug_annotations(client):
+    response = client.post(HOME, {"allele": "CYP2C19*2"})
+
+    assertContains(response, 'class="drug-table"')
+    assertContains(response, "clopidogrel")
+    assertContains(response, "evidence-badge evidence-high")
+    assertContains(response, "lower-evidence annotations (Levels 3 and 4)")
+    assertContains(response, "https://www.clinpgx.org/summaryAnnotation/")
+
+
+def test_sub_allele_points_to_core_allele_for_drugs(client):
+    response = client.post(HOME, {"allele": "CYP2D6*4.001"})
+
+    assertContains(response, "ClinPGx has no drug annotations for CYP2D6*4.001.")
+    assertContains(response, "Try the core allele, CYP2D6*4.")
