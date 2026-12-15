@@ -58,5 +58,3 @@ def connect_outputs(allele):
     logger.info("Completed pipeline outputs")
 
     return final_output
-
-print(connect_outputs("CYP2C19*2"))
