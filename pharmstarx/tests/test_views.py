@@ -124,3 +124,22 @@ def test_result_says_when_guidelines_could_not_be_checked(client):
 
     assertContains(response, "clopidogrel")
     assertContains(response, "Some guidelines could not be checked")
+
+
+def test_result_explains_evidence_and_pgx_levels(client):
+    response = client.post(HOME, {"allele": "CYP2C19*2"})
+
+    assertContains(response, "What do these levels mean?")
+    assertContains(response, "Informed by the ClinPGx annotation scoring systems")
+    assertContains(response, '<span class="evidence-badge evidence-high">1A, 1B</span>', html=True)
+    assertContains(response, "Unsupported evidence")
+    assertContains(response, "Testing Required")
+    assertContains(response, "Does not meet the criteria for other PGx Levels.")
+    assertContains(response, 'title="Level 1A: high evidence"')
+    assertContains(response, "Actionable PGx: Dose adjustment")
+
+
+def test_legend_is_not_shown_without_drug_annotations(client):
+    response = client.post(HOME, {"allele": "CYP2D6*4.001"})
+
+    assertNotContains(response, "What do these levels mean?")

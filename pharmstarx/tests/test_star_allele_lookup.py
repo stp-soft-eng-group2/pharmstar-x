@@ -343,6 +343,8 @@ def test_drug_labels_are_sorted_with_links_and_blank_level(dataset, clinpgx):
         ("FDA", "Actionable PGx"), ("EMA", "Informative PGx"), ("HCSC", "Not stated"),
     ]
     assert labels[0]["url"] == "https://www.clinpgx.org/labelAnnotation/PA166104948"
+    assert labels[0]["pgx_level_description"].startswith("Dose adjustment")
+    assert labels[2]["pgx_level_description"] == "ClinPGx gives no PGx level for this label."
     assert labels[0]["alternate_drug"] is True
     assert labels[2]["url"] == ""
 

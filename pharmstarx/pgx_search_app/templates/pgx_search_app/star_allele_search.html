@@ -120,6 +120,7 @@
               {% include "pgx_search_app/_drug_annotation_table.html" with rows=result.more_drug_annotations %}
             </details>
           {% endif %}
+          {% include "pgx_search_app/_level_legend.html" %}
         {% endif %}
         <p class="result-disclaimer">For research and education. Not a clinical interpretation.</p>
       </section>

@@ -15,8 +15,8 @@ ClinPGx drug annotations, strongest evidence first, split into
 and unknown). Each entry has: drug, evidence_level, evidence_group,
 phenotype_category, phenotypes, annotation_text, url, labels, guidelines and
 guidelines_unavailable.
-Each label has: source, pgx_level, name, url, dosing_info, alternate_drug,
-other_guidance. Each guideline has: source, title, url.
+Each label has: source, pgx_level, pgx_level_description, name, url,
+dosing_info, alternate_drug, other_guidance. Each guideline has: source, title, url.
 "drug_annotations_unavailable" is True when ClinPGx could not be searched.
 
 These are a starting set, not the final list of fields to display.
@@ -36,6 +36,7 @@ from pgx_search_app.services.clinpgx_levels import (
     evidence_group,
     evidence_rank,
     pgx_level,
+    pgx_level_description,
     pgx_level_rank,
 )
 
@@ -155,6 +156,7 @@ def drug_labels(labels):
         {
             "source": label["source"],
             "pgx_level": pgx_level(label["PGX Level"]),
+            "pgx_level_description": pgx_level_description(pgx_level(label["PGX Level"])),
             "name": label["name"],
             "url": LABEL_URL.format(label_id=label["label_id"]) if label["label_id"] else "",
             "dosing_info": label["dosing_info"],

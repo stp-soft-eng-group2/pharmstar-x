@@ -13,7 +13,7 @@
       {% for row in rows %}
         <tr class="drug-row">
           <th scope="row">{{ row.drug }}</th>
-          <td><span class="evidence-badge evidence-{{ row.evidence_group|lower }}">{{ row.evidence_level }} <small>{{ row.evidence_group }}</small></span></td>
+          <td><span class="evidence-badge evidence-{{ row.evidence_group|lower }}" title="Level {{ row.evidence_level|default:"unknown" }}: {{ row.evidence_group|lower }} evidence">{{ row.evidence_level }} <small>{{ row.evidence_group }}</small></span></td>
           <td>{{ row.phenotype_category|default:"-" }}</td>
           <td>{{ row.phenotypes|default:"-" }}</td>
           <td class="annotation-text">
@@ -27,7 +27,7 @@
               <p>
                 <span class="source-label">Drug labels</span>
                 {% for label in row.labels %}
-                  <a class="label-chip pgx-{{ label.pgx_level|slugify }}"{% if label.url %} href="{{ label.url }}" target="_blank" rel="noopener noreferrer"{% endif %} title="{{ label.name }}">
+                  <a class="label-chip pgx-{{ label.pgx_level|slugify }}"{% if label.url %} href="{{ label.url }}" target="_blank" rel="noopener noreferrer"{% endif %} title="{{ label.name }}{% if label.pgx_level_description %}. {{ label.pgx_level }}: {{ label.pgx_level_description }}{% endif %}">
                     {{ label.source }} <small>{{ label.pgx_level }}</small>
                   </a>
                   {% if label.dosing_info or label.alternate_drug or label.other_guidance %}
