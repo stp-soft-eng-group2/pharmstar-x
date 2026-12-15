@@ -1,5 +1,6 @@
 import json
 import logging
+from functools import cache
 
 import pgx_search_app.pharmvar_parser as pv
 from pgx_search_app.clinpgx.clinpgx_service import get_clinpgx_data
@@ -10,8 +11,17 @@ from pgx_search_app.services.variant_validator import (
 
 logger = logging.getLogger(__name__)
 
+PHARMVAR_DATASET_PATH = "data/pharmvar_dataset.json"
 
-pharmvar_data = pv.data_load("data/pharmvar_dataset.json")
+
+@cache
+def get_pharmvar_data():
+    """Load the PharmVar dataset on first use and keep it for the process.
+
+    Loading takes about a second and 200+ MB, so it is not done at import
+    time. Callers must not modify the returned list.
+    """
+    return pv.data_load(PHARMVAR_DATASET_PATH)
 
 
 def connect_outputs(allele):
@@ -20,7 +30,7 @@ def connect_outputs(allele):
 
     final_output = {}
 
-    allele_data = pv.search_star(pharmvar_data, allele)
+    allele_data = pv.search_star(get_pharmvar_data(), allele)
 
     filter = pv.filter(
         allele_data,
@@ -58,5 +68,3 @@ def connect_outputs(allele):
     logger.info("Completed pipeline outputs")
 
     return final_output
-
-print(connect_outputs("CYP2C19*2"))
