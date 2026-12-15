@@ -1,4 +1,5 @@
 import pytest
+import requests
 from django.core.cache import cache
 
 
@@ -23,3 +24,16 @@ def isolated_cache(settings):
 def no_pharmvar_api(settings):
     """Keep the PharmVar API fallback off, even if .env turns it on."""
     settings.PHARMVAR_API_FALLBACK = False
+
+
+@pytest.fixture(autouse=True)
+def no_network_get(monkeypatch):
+    """Fail any real HTTP GET (PharmVar, ClinPGx guidelines) as if offline.
+
+    Tests that need a response replace requests.get themselves.
+    """
+
+    def offline(*args, **kwargs):
+        raise requests.ConnectionError("network disabled in tests")
+
+    monkeypatch.setattr(requests, "get", offline)

@@ -167,6 +167,21 @@ h1 {
 .evidence-moderate { color: #6b4a12; background: #f8ecd2; }
 .evidence-low { color: #4d5753; background: #eceeed; }
 .evidence-unsupported, .evidence-unknown { color: #6f7a76; background: #f4f5f4; }
+.drug-table tbody tr.drug-row th, .drug-table tbody tr.drug-row td { padding-bottom: 6px; border-bottom: 0; }
+.drug-table tbody tr.drug-details td { padding-top: 0; }
+.drug-sources { display: grid; gap: 6px; padding: 8px 10px; background: #f7faf8; border-radius: 4px; }
+.drug-sources p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: 12px; }
+.source-label { min-width: 90px; color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+.source-none { color: #97a39e; }
+.source-warning { color: #8b5a48; }
+.label-chip { display: inline-block; padding: 2px 7px; color: #3f4d49; background: #eceeed; border-radius: 3px; font-weight: 700; text-decoration: none; }
+.label-chip small { font-size: 10px; font-weight: 500; }
+.pgx-testing-required { color: #6e2a17; background: #f8ddd2; }
+.pgx-testing-recommended { color: #6b4a12; background: #f8ecd2; }
+.pgx-actionable-pgx { color: #0f4d3f; background: #d9eee4; }
+.pgx-informative-pgx { color: #23506b; background: #dceaf3; }
+.label-flags { color: var(--muted); font-size: 11px; }
+.guideline-link { color: var(--green); }
 .more-annotations { margin-top: 12px; }
 .more-annotations summary { cursor: pointer; color: var(--green); font-size: 13px; font-weight: 600; }
 .more-annotations[open] summary { margin-bottom: 8px; }

@@ -11,7 +11,7 @@
     </thead>
     <tbody>
       {% for row in rows %}
-        <tr>
+        <tr class="drug-row">
           <th scope="row">{{ row.drug }}</th>
           <td><span class="evidence-badge evidence-{{ row.evidence_group|lower }}">{{ row.evidence_level }} <small>{{ row.evidence_group }}</small></span></td>
           <td>{{ row.phenotype_category|default:"-" }}</td>
@@ -19,6 +19,40 @@
           <td class="annotation-text">
             {{ row.annotation_text|default:"No annotation text." }}
             {% if row.url %}<a href="{{ row.url }}" target="_blank" rel="noopener noreferrer">ClinPGx</a>{% endif %}
+          </td>
+        </tr>
+        <tr class="drug-details">
+          <td colspan="5">
+            <div class="drug-sources">
+              <p>
+                <span class="source-label">Drug labels</span>
+                {% for label in row.labels %}
+                  <a class="label-chip pgx-{{ label.pgx_level|slugify }}"{% if label.url %} href="{{ label.url }}" target="_blank" rel="noopener noreferrer"{% endif %} title="{{ label.name }}">
+                    {{ label.source }} <small>{{ label.pgx_level }}</small>
+                  </a>
+                  {% if label.dosing_info or label.alternate_drug or label.other_guidance %}
+                    <span class="label-flags">({% if label.dosing_info %}dosing{% endif %}{% if label.dosing_info and label.alternate_drug %}, {% endif %}{% if label.alternate_drug %}alternative drug{% endif %}{% if label.other_guidance %}{% if label.dosing_info or label.alternate_drug %}, {% endif %}other guidance{% endif %})</span>
+                  {% endif %}
+                {% empty %}
+                  <span class="source-none">None</span>
+                {% endfor %}
+              </p>
+              <p>
+                <span class="source-label">Guidelines</span>
+                {% for guideline in row.guidelines %}
+                  {% if guideline.url %}
+                    <a class="guideline-link" href="{{ guideline.url }}" target="_blank" rel="noopener noreferrer">{{ guideline.source }}: {{ guideline.title }}</a>
+                  {% else %}
+                    <span class="guideline-link">{{ guideline.source }}: {{ guideline.title }}</span>
+                  {% endif %}
+                {% empty %}
+                  {% if not row.guidelines_unavailable %}<span class="source-none">No CPIC or DPWG guideline</span>{% endif %}
+                {% endfor %}
+                {% if row.guidelines_unavailable %}
+                  <span class="source-warning">Some guidelines could not be checked; ClinPGx did not respond.</span>
+                {% endif %}
+              </p>
+            </div>
           </td>
         </tr>
       {% endfor %}

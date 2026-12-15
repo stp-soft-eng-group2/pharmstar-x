@@ -38,7 +38,15 @@ def test_clinpgx_happy_path(monkeypatch):
         "phenotypes": "",
         "url": "",
         "summary_annotation": [{"Genotype/Allele": "*2"}],
-        "drug_labels": [{"source": "FDA", "PGX Level": "Actionable PGX"}],
+        "drug_labels": [{
+            "source": "FDA",
+            "PGX Level": "Actionable PGX",
+            "label_id": "",
+            "name": "",
+            "dosing_info": False,
+            "alternate_drug": False,
+            "other_guidance": False,
+        }],
         "guidelines": [{
             "source": "cpic",
             "title": "Clopidogrel and CYP2C19",
@@ -147,3 +155,32 @@ def test_without_guidelines_skips_relationships_and_api(monkeypatch):
     assert summary["guidelines"] is None
     assert summary["phenotypes"] == "Acute coronary syndrome"
     assert summary["url"] == "https://www.clinpgx.org/summaryAnnotation/1"
+
+
+def test_drug_label_details_are_kept(monkeypatch):
+    record = {
+        "Gene": "CYP2C19",
+        "Drug(s)": "clopidogrel",
+        "Level of Evidence": "1A",
+        "Phenotype Category": "Efficacy",
+        "Allele Matches": [],
+    }
+    monkeypatch.setattr(clinpgx_service, "search_summary_annotations", lambda _: [record])
+    monkeypatch.setattr(clinpgx_service, "get_drug_label_information", lambda *_: [{
+        "Drug Label ID": "PA166104948",
+        "Name": "Annotation of FDA Label for clopidogrel and CYP2C19",
+        "Source": "FDA",
+        "Testing Level": "Actionable PGx",
+        "Has Dosing Info": "",
+        "Has Alternate Drug": "Alternate Drug",
+        "Has Other Prescribing Guidance": "",
+    }])
+    monkeypatch.setattr(clinpgx_service, "get_relationship", lambda *_: [])
+
+    label = get_clinpgx_data("CYP2C19*2")["variant_summary"][0]["drug_labels"][0]
+
+    assert label["label_id"] == "PA166104948"
+    assert label["name"] == "Annotation of FDA Label for clopidogrel and CYP2C19"
+    assert (label["dosing_info"], label["alternate_drug"], label["other_guidance"]) == (
+        False, True, False,
+    )

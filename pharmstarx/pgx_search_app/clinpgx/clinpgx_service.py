@@ -88,7 +88,12 @@ def get_clinpgx_data(star_allele, include_guidelines=True):
             logger.info("Obtaining drug label info...")
             clean_summary["drug_labels"].append({
                 "source": record["Source"],
-                "PGX Level": record["Testing Level"]
+                "PGX Level": record["Testing Level"],
+                "label_id": record.get("Drug Label ID", ""),
+                "name": record.get("Name", ""),
+                "dosing_info": bool(record.get("Has Dosing Info")),
+                "alternate_drug": bool(record.get("Has Alternate Drug")),
+                "other_guidance": bool(record.get("Has Other Prescribing Guidance")),
             })
         if not include_guidelines:
             continue

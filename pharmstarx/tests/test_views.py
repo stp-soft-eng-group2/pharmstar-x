@@ -1,5 +1,7 @@
 from django.urls import reverse
-from pytest_django.asserts import assertContains
+
+from pgx_search_app.clinpgx import clinpgx_service
+from pytest_django.asserts import assertContains, assertNotContains
 
 HOME = "/"
 
@@ -59,7 +61,10 @@ def test_empty_input_asks_for_an_allele(client):
     assertContains(response, "Enter a gene and star allele to search.")
 
 
-def test_searches_other_genes(client):
+def test_searches_other_genes(client, monkeypatch):
+    # PharmVar fields only; skip the ClinPGx search, which is slow for CYP2D6*4.
+    monkeypatch.setattr(clinpgx_service, "search_summary_annotations", lambda _: [])
+
     response = client.post(HOME, {"allele": "cyp2d6 *4"})
 
     assertContains(response, "CYP2D6*4")
@@ -95,3 +100,27 @@ def test_sub_allele_points_to_core_allele_for_drugs(client):
 
     assertContains(response, "ClinPGx has no drug annotations for CYP2D6*4.001.")
     assertContains(response, "Try the core allele, CYP2D6*4.")
+
+
+def test_result_shows_drug_labels_and_guidelines(client, monkeypatch):
+    monkeypatch.setattr(clinpgx_service, "get_guidelines", lambda chemical_id, gene_id: [{
+        "source": "cpic",
+        "guideline_title": "Example CPIC guideline",
+        "literature_file": "https://example.test/cpic.pdf",
+    }])
+
+    response = client.post(HOME, {"allele": "CYP2C19*2"})
+
+    assertContains(response, 'class="label-chip pgx-actionable-pgx"')
+    assertContains(response, "https://www.clinpgx.org/labelAnnotation/PA")
+    assertContains(response, "CPIC: Example CPIC guideline")
+    assertContains(response, 'href="https://example.test/cpic.pdf"')
+    assertNotContains(response, "could not be checked")
+
+
+def test_result_says_when_guidelines_could_not_be_checked(client):
+    # The conftest makes every real request fail, as if ClinPGx were down.
+    response = client.post(HOME, {"allele": "CYP2C19*2"})
+
+    assertContains(response, "clopidogrel")
+    assertContains(response, "Some guidelines could not be checked")

@@ -45,7 +45,11 @@ def get_drug_label_information(drug_name, gene_name):
                 'Testing Level': record['Testing Level'],
                 'Chemicals': record['Chemicals'],
                 'Genes': record['Genes'],
-                'Variants/Haplotypes': record['Variants/Haplotypes']
+                'Variants/Haplotypes': record['Variants/Haplotypes'],
+                # each is the flag name when set, e.g. "Dosing Info", else ""
+                'Has Dosing Info': record.get('Has Dosing Info', ''),
+                'Has Alternate Drug': record.get('Has Alternate Drug', ''),
+                'Has Other Prescribing Guidance': record.get('Has Other Prescribing Guidance', ''),
                 })
     
     logger.info("Successfully created druglabel records list")

@@ -13,7 +13,10 @@ Each entry in "variants" has: hgvs, rs_id, impact, reference, url.
 ClinPGx drug annotations, strongest evidence first, split into
 "drug_annotations" (Levels 1A to 2B) and "more_drug_annotations" (Levels 3, 4
 and unknown). Each entry has: drug, evidence_level, evidence_group,
-phenotype_category, phenotypes, annotation_text, url.
+phenotype_category, phenotypes, annotation_text, url, labels, guidelines and
+guidelines_unavailable.
+Each label has: source, pgx_level, name, url, dosing_info, alternate_drug,
+other_guidance. Each guideline has: source, title, url.
 "drug_annotations_unavailable" is True when ClinPGx could not be searched.
 
 These are a starting set, not the final list of fields to display.
@@ -28,9 +31,12 @@ from pgx_search_app import pharmvar_parser as pv
 from pgx_search_app.clinpgx.clinpgx_service import get_clinpgx_data
 from pgx_search_app.connect import get_pharmvar_data
 from pgx_search_app.services.clinpgx_levels import (
+    LABEL_URL,
     MAIN_EVIDENCE_LEVELS,
     evidence_group,
     evidence_rank,
+    pgx_level,
+    pgx_level_rank,
 )
 
 # Gene symbol then star allele, case insensitive, with optional space:
@@ -143,15 +149,51 @@ def build_record(allele):
     }
 
 
+def drug_labels(labels):
+    """Drug label rows for one drug, strongest PGx level first."""
+    rows = [
+        {
+            "source": label["source"],
+            "pgx_level": pgx_level(label["PGX Level"]),
+            "name": label["name"],
+            "url": LABEL_URL.format(label_id=label["label_id"]) if label["label_id"] else "",
+            "dosing_info": label["dosing_info"],
+            "alternate_drug": label["alternate_drug"],
+            "other_guidance": label["other_guidance"],
+        }
+        for label in labels
+    ]
+    rows.sort(key=lambda row: (pgx_level_rank(row["pgx_level"]), row["source"]))
+    return rows
+
+
+def drug_guidelines(guidelines):
+    """CPIC and DPWG guideline rows for one drug, without repeats."""
+    rows = {}
+    for guideline in guidelines:
+        rows.setdefault(
+            (guideline["source"], guideline["title"]),
+            {
+                "source": guideline["source"].upper(),
+                "title": guideline["title"],
+                "url": guideline["literature_link"] or "",
+            },
+        )
+    return list(rows.values())
+
+
 def find_drug_annotations(allele_name):
     """ClinPGx drug annotations for an allele such as "CYP2C19*2".
 
     Returns (main, more, unavailable): rows for Levels 1A to 2B, rows for
     weaker or unknown levels, and True if ClinPGx could not be searched.
-    Guidelines are not fetched here.
+
+    Guidelines come from the ClinPGx API: the first search of an allele can
+    take 10 to 20 seconds, then results are cached (see the
+    warm_clinpgx_cache command).
     """
     try:
-        clinpgx = get_clinpgx_data(allele_name, include_guidelines=False)
+        clinpgx = get_clinpgx_data(allele_name)
     except ValueError:
         # get_clinpgx_data logs the invalid allele name.
         return [], [], True
@@ -170,6 +212,9 @@ def find_drug_annotations(allele_name):
                 match["Annotation Text"] for match in summary["summary_annotation"]
             ),
             "url": summary["url"],
+            "labels": drug_labels(summary["drug_labels"]),
+            "guidelines": drug_guidelines(summary["guidelines"] or []),
+            "guidelines_unavailable": summary["guidelines_unavailable"],
         }
         for summary in clinpgx["variant_summary"]
     ]

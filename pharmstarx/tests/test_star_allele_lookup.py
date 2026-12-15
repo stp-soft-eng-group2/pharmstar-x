@@ -39,7 +39,19 @@ def make_allele(**overrides):
     return allele
 
 
-def make_summary(drug, level, phenotypes="", texts=("Text.",)):
+def make_label(source, level, label_id="PA1", **flags):
+    return {
+        "source": source,
+        "PGX Level": level,
+        "label_id": label_id,
+        "name": f"Annotation of {source} Drug Label",
+        "dosing_info": flags.get("dosing_info", False),
+        "alternate_drug": flags.get("alternate_drug", False),
+        "other_guidance": flags.get("other_guidance", False),
+    }
+
+
+def make_summary(drug, level, phenotypes="", texts=("Text.",), labels=(), guidelines=()):
     return {
         "drug": drug,
         "level_of_evidence": level,
@@ -49,8 +61,8 @@ def make_summary(drug, level, phenotypes="", texts=("Text.",)):
         "summary_annotation": [
             {"Genotype/Allele": "*2", "Annotation Text": text} for text in texts
         ],
-        "drug_labels": [],
-        "guidelines": None,
+        "drug_labels": list(labels),
+        "guidelines": list(guidelines),
         "guidelines_unavailable": False,
     }
 
@@ -194,7 +206,7 @@ def test_find_allele_lists_genes_for_unknown_gene(dataset):
         ("CYP2C9*2", "CYP2C9*2", "Decreased function"),
     ],
 )
-def test_find_allele_uses_real_pharmvar_dataset(query, allele_name, function):
+def test_find_allele_uses_real_pharmvar_dataset(clinpgx, query, allele_name, function):
     record, message = lookup.find_allele(query)
 
     assert message == ""
@@ -202,7 +214,7 @@ def test_find_allele_uses_real_pharmvar_dataset(query, allele_name, function):
     assert record["function"] == function
 
 
-def test_find_allele_finds_real_sub_allele():
+def test_find_allele_finds_real_sub_allele(clinpgx):
     record, _ = lookup.find_allele("CYP2D6*4.001")
 
     assert record["allele"] == "*4.001"
@@ -263,7 +275,7 @@ def test_drug_annotations_are_sorted_and_split_by_evidence(dataset, clinpgx):
         "warfarin", "tramadol", "mystery",
     ]
     assert record["more_drug_annotations"][2]["evidence_group"] == "Unknown"
-    assert calls == [("CYP2C19*2", False)]
+    assert calls == [("CYP2C19*2", True)]
 
 
 def test_drug_annotation_row(dataset, clinpgx):
@@ -282,6 +294,9 @@ def test_drug_annotation_row(dataset, clinpgx):
         "phenotypes": "Coronary Disease; Stroke",
         "annotation_text": "First. Second.",
         "url": "https://www.clinpgx.org/summaryAnnotation/clopidogrel",
+        "labels": [],
+        "guidelines": [],
+        "guidelines_unavailable": False,
     }]
 
 
@@ -311,3 +326,46 @@ def test_find_allele_finds_real_drug_annotations():
     drugs = [row["drug"] for row in record["drug_annotations"]]
     assert "clopidogrel" in drugs
     assert record["drug_annotations"][0]["evidence_level"] == "1A"
+
+
+def test_drug_labels_are_sorted_with_links_and_blank_level(dataset, clinpgx):
+    summaries, _ = clinpgx
+    summaries.append(make_summary("clopidogrel", "1A", labels=[
+        make_label("HCSC", "", label_id=""),
+        make_label("FDA", "Actionable PGx", label_id="PA166104948", alternate_drug=True),
+        make_label("EMA", "Informative PGx", label_id="PA166104777"),
+    ]))
+
+    record, _ = lookup.find_allele("CYP2C19*2")
+    labels = record["drug_annotations"][0]["labels"]
+
+    assert [(label["source"], label["pgx_level"]) for label in labels] == [
+        ("FDA", "Actionable PGx"), ("EMA", "Informative PGx"), ("HCSC", "Not stated"),
+    ]
+    assert labels[0]["url"] == "https://www.clinpgx.org/labelAnnotation/PA166104948"
+    assert labels[0]["alternate_drug"] is True
+    assert labels[2]["url"] == ""
+
+
+def test_drug_guidelines_drop_repeats(dataset, clinpgx):
+    summaries, _ = clinpgx
+    cpic = {"source": "cpic", "title": "CPIC clopidogrel", "literature_link": "https://x.test/a.pdf"}
+    dpwg = {"source": "dpwg", "title": "DPWG clopidogrel", "literature_link": None}
+    summaries.append(make_summary("clopidogrel", "1A", guidelines=[cpic, dpwg, dict(cpic)]))
+
+    record, _ = lookup.find_allele("CYP2C19*2")
+
+    assert record["drug_annotations"][0]["guidelines"] == [
+        {"source": "CPIC", "title": "CPIC clopidogrel", "url": "https://x.test/a.pdf"},
+        {"source": "DPWG", "title": "DPWG clopidogrel", "url": ""},
+    ]
+
+
+def test_guidelines_unavailable_is_passed_on(dataset, clinpgx):
+    summaries, _ = clinpgx
+    summaries.append(make_summary("clopidogrel", "1A"))
+    summaries[0].update(guidelines=[], guidelines_unavailable=True)
+
+    record, _ = lookup.find_allele("CYP2C19*2")
+
+    assert record["drug_annotations"][0]["guidelines_unavailable"] is True
