@@ -10,6 +10,29 @@ from .tsv_loader import load_tsv
 
 logger = logging.getLogger(__name__)
 
+# The last records list indexed and its index; see _relationship_index.
+_index_cache = {"records": None, "index": {}}
+
+
+def _relationship_index(relationship_records):
+    """
+    Group relationship records by (gene, drug), both lowercased and stripped.
+
+    Scanning all 258,000 rows once per drug made a search take seconds, so the
+    rows are grouped once and looked up after that. load_tsv returns the same
+    list each time, so the index is only rebuilt if the list changes (as it
+    does in tests that replace load_tsv).
+    """
+    if _index_cache["records"] is not relationship_records:
+        index = {}
+        for record in relationship_records:
+            key = (record["Entity1_name"].strip().lower(), record["Entity2_name"].strip().lower())
+            index.setdefault(key, []).append(record)
+        _index_cache["records"] = relationship_records
+        _index_cache["index"] = index
+    return _index_cache["index"]
+
+
 def get_relationship(drug_name , gene_name):
     """
     This function extracts information from the ClinPGX database
@@ -29,16 +52,18 @@ def get_relationship(drug_name , gene_name):
         return []
 
     relationship_list =[]
-    #search through the dictionary for search input. if true, adds result into the list
-    for record in relationship_records:
-        if gene_name.lower() == record["Entity1_name"].strip().lower() and drug_name.lower() == record["Entity2_name"].strip().lower():
-            relationship_list.append({
-                'Gene_id': record['Entity1_id'],
-                'Gene_name': record['Entity1_name'],
-                'Chemical_id': record['Entity2_id'],
-                'Chemical_name': record['Entity2_name'],
-                'Evidence': record['Evidence']
-            })
+    #look up the records for this gene and drug, and add each one to the list
+    matches = _relationship_index(relationship_records).get(
+        (gene_name.lower(), drug_name.lower()), []
+    )
+    for record in matches:
+        relationship_list.append({
+            'Gene_id': record['Entity1_id'],
+            'Gene_name': record['Entity1_name'],
+            'Chemical_id': record['Entity2_id'],
+            'Chemical_name': record['Entity2_name'],
+            'Evidence': record['Evidence']
+        })
     #filters evidence record for guideline only
     guideline_list = []
     for record in relationship_list:
