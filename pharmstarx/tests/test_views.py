@@ -18,7 +18,12 @@ def test_search_page_renders_initial_state(client):
     response = client.get(HOME)
 
     assertContains(response, "Find a star allele.")
-    assertContains(response, "All records on this page are static demonstration data.")
+    assertContains(response, "RESEARCH USE ONLY")
+    assertContains(response, 'href="https://www.pharmvar.org/"')
+    assertContains(response, 'href="https://www.clinpgx.org/"')
+    assertContains(response, 'href="https://variantvalidator.org/"')
+    assertNotContains(response, "DEMO")
+    assertNotContains(response, "demonstration")
     assertContains(response, 'name="allele"')
 
 

@@ -15,14 +15,14 @@
       <span>PharmStar <b>X</b></span>
     </a>
     <span class="topbar-note">PHARMACOGENOMICS <i></i> ALLELE LOOKUP</span>
-    <span class="demo-tag"><span></span> DEMO DATA</span>
+    <span class="status-tag"><span></span> RESEARCH USE ONLY</span>
   </header>
 
   <main class="page-shell">
     <section class="intro" aria-labelledby="page-title">
       <p class="eyebrow">STAR ALLELE SEARCH <span>01 / 01</span></p>
       <h1 id="page-title">Find a star allele.</h1>
-      <p class="intro-copy">Search the star alleles of the pharmacogenes in PharmVar, such as CYP2C19, CYP2D6 and CYP2C9.</p>
+      <p class="intro-copy">Search CYP2C19 star alleles, or those of any other pharmacogene in PharmVar, such as CYP2D6 and CYP2C9.</p>
     </section>
 
     <section class="search-panel" aria-label="Search star alleles">
@@ -151,15 +151,19 @@
         <div class="orbit-mark" aria-hidden="true"><span>02</span><i></i></div>
         <div>
           <p class="welcome-kicker">A clearer path from allele to insight</p>
-          <p class="welcome-copy">Enter a gene and star allele above to see its PharmVar record.</p>
+          <p class="welcome-copy">Enter a gene and star allele above to see its PharmVar record, defining variants and ClinPGx drug annotations.</p>
         </div>
         <span class="welcome-rule" aria-hidden="true"></span>
       </section>
     {% endif %}
 
     <footer class="page-footer">
-      <span>PHARMSTAR X <i></i> UI PREVIEW</span>
-      <span>All records on this page are static demonstration data.</span>
+      <span>PHARMSTAR X <i></i> FOR RESEARCH AND EDUCATION, NOT CLINICAL USE</span>
+      <span class="data-sources">Data from
+        <a href="https://www.pharmvar.org/" target="_blank" rel="noopener noreferrer">PharmVar</a>,
+        <a href="https://www.clinpgx.org/" target="_blank" rel="noopener noreferrer">ClinPGx</a> and
+        <a href="https://variantvalidator.org/" target="_blank" rel="noopener noreferrer">VariantValidator</a>
+      </span>
     </footer>
   </main>
 </body>

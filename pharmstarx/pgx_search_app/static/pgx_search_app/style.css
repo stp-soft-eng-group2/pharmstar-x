@@ -1,5 +1,5 @@
 /*
- * Styles for the star allele search demo page.
+ * Styles for the star allele search page.
  * Generated with GitHub Copilot (Auto model selection) November 2026; reviewed and modified by PO.
  */
 
@@ -70,7 +70,7 @@ button { cursor: pointer; }
   border-radius: 9px 9px 9px 2px;
 }
 
-.topbar-note, .demo-tag, .eyebrow, .examples-label, .page-footer {
+.topbar-note, .status-tag, .eyebrow, .examples-label, .page-footer {
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.1px;
@@ -78,8 +78,8 @@ button { cursor: pointer; }
 
 .topbar-note { display: flex; align-items: center; gap: 11px; color: #788782; }
 .topbar-note i, .page-footer i { width: 4px; height: 4px; border-radius: 50%; background: var(--coral); }
-.demo-tag { display: flex; align-items: center; gap: 7px; color: var(--green-dark); }
-.demo-tag span { width: 7px; height: 7px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 0 3px rgba(200, 230, 108, .25); }
+.status-tag { display: flex; align-items: center; gap: 7px; color: var(--green-dark); }
+.status-tag span { width: 7px; height: 7px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 0 3px rgba(200, 230, 108, .25); }
 
 .page-shell {
   width: min(100% - 44px, 900px);
@@ -217,6 +217,7 @@ h1 {
 .page-footer { display: flex; justify-content: space-between; gap: 14px; margin-top: 25px; padding-top: 15px; color: #87948e; border-top: 1px solid rgba(22, 45, 43, .12); font-size: 9px; letter-spacing: .8px; }
 .page-footer span:first-child { display: inline-flex; align-items: center; gap: 8px; color: #5b6d66; }
 .page-footer i { display: inline-block; }
+.data-sources a { color: #5b6d66; }
 
 @keyframes rise-in { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
 
