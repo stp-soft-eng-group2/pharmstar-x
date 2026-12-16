@@ -357,6 +357,18 @@ def get_validated_variant(hgvs_genomic):
     return summarise_variant(hgvs_genomic, response_data)
 
 
+def get_cached_validated_variant(hgvs_genomic):
+    """The flat record for a description already validated on GRCh38, or None.
+
+    Never calls the API, so it is safe in a view: use it to show results that
+    a warm-up command or an earlier search has cached.
+    """
+    hgvs_genomic = _clean_hgvs_genomic(hgvs_genomic)
+    key = _variant_cache_key(_normalize_variant(_grch38_variant(hgvs_genomic)))
+    cached = cache.get(key)
+    return summarise_variant(hgvs_genomic, cached) if cached is not None else None
+
+
 def get_validated_variants(hgvs_genomic_list):
     """Validate several HGVS genomic descriptions on GRCh38.
 
@@ -386,11 +398,7 @@ def get_validated_variants(hgvs_genomic_list):
                     "VariantValidator unavailable at %s: %s", hgvs_genomic, error
                 )
                 api_available = False
-        key = _variant_cache_key(_normalize_variant(_grch38_variant(hgvs_genomic)))
-        cached = cache.get(key)
-        results[hgvs_genomic] = (
-            summarise_variant(hgvs_genomic, cached) if cached is not None else None
-        )
+        results[hgvs_genomic] = get_cached_validated_variant(hgvs_genomic)
     return results
 
 

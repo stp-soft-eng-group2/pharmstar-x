@@ -6,9 +6,16 @@ source does (for example when the data moves into Django models).
 
 Record fields the template uses today:
     gene, allele, allele_name, function, evidence, activity_score,
-    allele_type, core_allele, hgvs, pharmvar_url, variants
+    allele_type, core_allele, hgvs, pharmvar_url, variants, hgnc_id, hgnc_url
 
-Each entry in "variants" has: hgvs, rs_id, impact, reference, url.
+hgnc_id comes from the VariantValidator cache, so it is empty until at least
+one of the allele's variants has been checked.
+
+Each entry in "variants" has: hgvs, impact, reference, url,
+gnomad_frequency (PharmVar's copy of the gnomAD frequency, as text), validator_hgvs (the description sent to VariantValidator), and from the
+VariantValidator cache: validation ("valid", "invalid" or "not_checked"),
+grch38, transcript, transcript_url, hgnc_id and warnings. "variants_not_checked" counts
+the variants with no cached VariantValidator result.
 
 ClinPGx drug annotations, strongest evidence first, split into
 "drug_annotations" (Levels 1A to 2B) and "more_drug_annotations" (Levels 3, 4
@@ -24,12 +31,14 @@ VariantValidator results will add more. Adding a field
 should only need a change here and in the template, not to the view.
 """
 
+import json
 import re
 from functools import cache
 
 from pgx_search_app import pharmvar_parser as pv
 from pgx_search_app.clinpgx.clinpgx_service import get_clinpgx_data
 from pgx_search_app.connect import get_pharmvar_data
+from pgx_search_app.services.variant_validator import get_cached_validated_variant
 from pgx_search_app.services.clinpgx_levels import (
     LABEL_URL,
     MAIN_EVIDENCE_LEVELS,
@@ -45,17 +54,18 @@ from pgx_search_app.services.clinpgx_levels import (
 ALLELE_PATTERN = re.compile(r"([A-Z][A-Z0-9]*)\s*(\*\d+(?:\.\d+)?)", re.IGNORECASE)
 
 EMPTY_QUERY_MESSAGE = "Enter a gene and star allele to search."
-INVALID_QUERY_MESSAGE = "Enter a gene and star allele, such as CYP2C19*2 or CYP2D6 *4."
+INVALID_QUERY_MESSAGE = "Enter a gene and star allele, such as CYP2C19*2 or CYP2C19 *17."
 
-# Shown as one-click searches on the page: a spread of genes and functions,
-# plus a sub-allele.
+# Shown as one-click searches on the page. CYP2C19 only, as it is the gene the
+# tool must cover first; other PharmVar genes can still be searched.
 SAMPLE_ALLELES = (
+    "CYP2C19*1",
     "CYP2C19*2",
+    "CYP2C19*3",
     "CYP2C19*17",
-    "CYP2D6*4",
-    "CYP2C9*2",
-    "CYP2D6*4.001",
 )
+
+HGNC_URL = "https://www.genenames.org/data/gene-symbol-report/#!/hgnc_id/{hgnc_id}"
 
 # Field order expected by pharmvar_parser.variant_filtered, which reads
 # "variants" at index 5 of the filtered list.
@@ -119,6 +129,21 @@ def sample_alleles():
     return samples
 
 
+def gnomad_frequency(variant):
+    """PharmVar's gnomAD frequency for a variant as text, or "" if it has none.
+
+    Four decimal places, or scientific notation below 0.0001 so rare variants
+    do not show as 0.0000.
+    """
+    for entry in variant.get("variantFrequency") or []:
+        frequency = entry.get("frequency")
+        if entry.get("source", "").lower() == "gnomad" and isinstance(frequency, (int, float)):
+            if frequency == 0 or frequency >= 0.0001:
+                return f"{frequency:.4f}"
+            return f"{frequency:.1e}"
+    return ""
+
+
 def build_record(allele):
     """Turn a PharmVar allele dict into a flat record for the ui."""
     gene = allele["geneSymbol"]
@@ -140,14 +165,49 @@ def build_record(allele):
         "variants": [
             {
                 "hgvs": variant["hgvs"],
-                "rs_id": variant["rsId"],
                 "impact": variant["impact"],
                 "reference": ", ".join(variant["referenceCollections"] or []),
                 "url": variant["url"],
+                "gnomad_frequency": gnomad_frequency(variant),
+                # the NC_ description if PharmVar has one, as connect.py sends it
+                "validator_hgvs": json.loads(pv.validator_connector([variant]))[0],
             }
             for variant in pv.variant_filtered(filtered)
         ],
     }
+
+
+def add_validation(variants):
+    """Add cached VariantValidator results (GRCh38 and MANE transcript) to variants.
+
+    Reads the cache only, so a search never waits on VariantValidator; fill the
+    cache with "warm_clinpgx_cache --variants". Returns how many variants have
+    no cached result.
+    """
+    not_checked = 0
+    for variant in variants:
+        hgvs = variant["validator_hgvs"]
+        summary = get_cached_validated_variant(hgvs) if hgvs and hgvs.strip() else None
+        if summary is None:
+            not_checked += 1
+            variant.update(
+                validation="not_checked",
+                grch38="",
+                transcript="",
+                transcript_url="",
+                hgnc_id="",
+                warnings=[],
+            )
+            continue
+        variant.update(
+            validation="valid" if summary["valid"] else "invalid",
+            grch38=summary["hgvs_genomic_grch38"] or "",
+            transcript=summary["hgvs_transcript_variant"] or "",
+            transcript_url=summary["transcript_url"] or "",
+            hgnc_id=summary["hgnc_id"] or "",
+            warnings=summary["warnings"],
+        )
+    return not_checked
 
 
 def drug_labels(labels):
@@ -251,6 +311,12 @@ def find_allele(query):
         return None, f"No PharmVar record found for {gene}{allele}."
 
     record = build_record(found)
+    record["variants_not_checked"] = add_validation(record["variants"])
+    # One gene per allele, so any checked variant gives the gene's HGNC ID.
+    record["hgnc_id"] = next(
+        (variant["hgnc_id"] for variant in record["variants"] if variant["hgnc_id"]), ""
+    )
+    record["hgnc_url"] = HGNC_URL.format(hgnc_id=record["hgnc_id"]) if record["hgnc_id"] else ""
     (
         record["drug_annotations"],
         record["more_drug_annotations"],

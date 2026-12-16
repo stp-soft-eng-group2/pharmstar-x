@@ -28,8 +28,9 @@ def test_known_allele_shows_pharmvar_record(client):
     assertContains(response, "CYP2C19*2")
     assertContains(response, "No function")
     assertContains(response, "https://www.pharmvar.org/haplotype/PV00599")
-    assertContains(response, "rs4244285")
     assertContains(response, "NC_000010.10:g.96541616G&gt;A")
+    assertContains(response, "gnomAD frequency")
+    assertContains(response, "0.1602")
     assertContains(response, "Not a clinical interpretation.")
     assertContains(response, 'class="result-lines"')
     assertContains(response, 'class="variant-table"')
@@ -52,7 +53,7 @@ def test_unknown_allele_shows_not_found(client):
 def test_invalid_input_shows_format_hint(client):
     response = client.post(HOME, {"allele": "not an allele"})
 
-    assertContains(response, "Enter a gene and star allele, such as CYP2C19*2 or CYP2D6 *4.")
+    assertContains(response, "Enter a gene and star allele, such as CYP2C19*2 or CYP2C19 *17.")
 
 
 def test_empty_input_asks_for_an_allele(client):
@@ -81,8 +82,9 @@ def test_unknown_gene_lists_available_genes(client):
 def test_sample_buttons_search_real_alleles(client):
     response = client.get(HOME)
 
-    assertContains(response, 'name="allele" value="CYP2D6*4"')
-    assertContains(response, "Decreased function")
+    assertContains(response, 'name="allele" value="CYP2C19*17"')
+    assertContains(response, "Increased function")
+    assertNotContains(response, 'name="allele" value="CYP2D6')
 
 
 def test_result_shows_clinpgx_drug_annotations(client):
@@ -143,3 +145,30 @@ def test_legend_is_not_shown_without_drug_annotations(client):
     response = client.post(HOME, {"allele": "CYP2D6*4.001"})
 
     assertNotContains(response, "What do these levels mean?")
+
+
+def test_variants_not_yet_validated_are_marked(client):
+    response = client.post(HOME, {"allele": "CYP2C19*2"})
+
+    assertContains(response, "Not checked yet", count=3)
+    assertContains(response, "3 variants not yet checked with VariantValidator")
+
+
+def test_cached_validation_shows_grch38_and_mane_transcript(client, monkeypatch):
+    from pgx_search_app.services import star_allele_lookup
+
+    monkeypatch.setattr(star_allele_lookup, "get_cached_validated_variant", lambda hgvs: {
+        "hgvs_genomic_grch38": "NC_000010.11:g.94781859G>A",
+        "hgvs_transcript_variant": "NM_000769.4:c.681G>A",
+        "transcript_url": "https://www.ncbi.nlm.nih.gov/nuccore/NM_000769.4",
+        "hgnc_id": "HGNC:2621",
+        "valid": True,
+        "warnings": [],
+    })
+
+    response = client.post(HOME, {"allele": "CYP2C19*2"})
+
+    assertContains(response, "NM_000769.4:c.681G&gt;A")
+    assertContains(response, 'href="https://www.ncbi.nlm.nih.gov/nuccore/NM_000769.4"')
+    assertNotContains(response, "Not checked yet")
+    assertContains(response, ">HGNC:2621</a>")

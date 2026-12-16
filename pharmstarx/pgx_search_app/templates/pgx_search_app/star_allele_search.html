@@ -43,7 +43,7 @@
           <button type="submit"><span>Search</span><span class="button-arrow" aria-hidden="true">↗</span></button>
         </div>
         <div class="search-meta">
-          <span id="search-hint">Enter a gene and star allele, such as <b>CYP2C19*2</b> or <b>CYP2D6 *4</b></span>
+          <span id="search-hint">Enter a gene and star allele, such as <b>CYP2C19*2</b> or <b>CYP2C19 *17</b></span>
           <span class="examples-label">TRY A SAMPLE</span>
         </div>
       </form>
@@ -67,6 +67,7 @@
         </div>
         <div class="result-lines">
           <p><span>Gene</span><strong>{{ result.gene }}</strong></p>
+          <p><span>HGNC ID</span><strong>{% if result.hgnc_url %}<a href="{{ result.hgnc_url }}" target="_blank" rel="noopener noreferrer">{{ result.hgnc_id }}</a>{% else %}-{% endif %}</strong></p>
           <p><span>Star allele</span><strong>{{ result.allele_name }}</strong></p>
           <p><span>Allele function</span><strong>{{ result.function }}</strong></p>
           <p><span>PharmVar evidence</span><strong>{{ result.evidence }}</strong></p>
@@ -85,20 +86,33 @@
           <div class="table-scroll">
             <table class="variant-table">
               <thead>
-                <tr><th scope="col">HGVS</th><th scope="col">rsID</th><th scope="col">Impact</th><th scope="col">Reference</th></tr>
+                <tr><th scope="col">PharmVar HGVS</th><th scope="col">GRCh38</th><th scope="col">MANE transcript</th><th scope="col">Impact</th><th scope="col" title="Overall gnomAD allele frequency, as recorded by PharmVar">gnomAD frequency</th></tr>
               </thead>
               <tbody>
                 {% for variant in result.variants %}
                   <tr>
-                    <td class="variant-value">{% if variant.url %}<a href="{{ variant.url }}" target="_blank" rel="noopener noreferrer">{{ variant.hgvs }}</a>{% else %}{{ variant.hgvs }}{% endif %}</td>
-                    <td>{{ variant.rs_id|default:"-" }}</td>
+                    <td class="variant-value">
+                      {% if variant.url %}<a href="{{ variant.url }}" target="_blank" rel="noopener noreferrer">{{ variant.hgvs }}</a>{% else %}{{ variant.hgvs }}{% endif %}
+                      {% if variant.reference %}<small class="variant-build">{{ variant.reference }}</small>{% endif %}
+                    </td>
+                    {% if variant.validation == "valid" %}
+                      <td class="variant-value">{{ variant.grch38|default:"-" }}</td>
+                      <td class="variant-value">{% if variant.transcript_url %}<a href="{{ variant.transcript_url }}" target="_blank" rel="noopener noreferrer">{{ variant.transcript|default:"-" }}</a>{% else %}{{ variant.transcript|default:"-" }}{% endif %}</td>
+                    {% elif variant.validation == "invalid" %}
+                      <td colspan="2" class="validation-note" title="{{ variant.warnings|join:' ' }}">VariantValidator could not validate this variant</td>
+                    {% else %}
+                      <td colspan="2" class="validation-note">Not checked yet</td>
+                    {% endif %}
                     <td>{{ variant.impact|default:"-" }}</td>
-                    <td>{{ variant.reference|default:"-" }}</td>
+                    <td class="variant-value">{{ variant.gnomad_frequency|default:"-" }}</td>
                   </tr>
                 {% endfor %}
               </tbody>
             </table>
           </div>
+          {% if result.variants_not_checked %}
+            <p class="result-note">{{ result.variants_not_checked }} variant{{ result.variants_not_checked|pluralize }} not yet checked with VariantValidator; GRCh38 and MANE transcript appear once checked.</p>
+          {% endif %}
         {% else %}
           <p class="result-note">PharmVar lists no defining variants for this allele.</p>
         {% endif %}

@@ -139,19 +139,36 @@ def test_find_allele_builds_record_from_pharmvar(dataset):
         "variants": [
             {
                 "hgvs": "NC_000010.11:g.94781859G>A",
-                "rs_id": "rs1",
                 "impact": "splice defect",
                 "reference": "GRCh38",
                 "url": "https://www.pharmvar.org/variant/1",
+                "gnomad_frequency": "",
+                "validator_hgvs": "NC_000010.11:g.94781859G>A",
+                "validation": "not_checked",
+                "grch38": "",
+                "transcript": "",
+                "transcript_url": "",
+                "hgnc_id": "",
+                "warnings": [],
             },
             {
                 "hgvs": "NC_000010.11:g.94842866A>G",
-                "rs_id": "rs2",
                 "impact": "splice defect",
                 "reference": "GRCh38",
                 "url": "https://www.pharmvar.org/variant/2",
+                "gnomad_frequency": "",
+                "validator_hgvs": "NC_000010.11:g.94842866A>G",
+                "validation": "not_checked",
+                "grch38": "",
+                "transcript": "",
+                "transcript_url": "",
+                "hgnc_id": "",
+                "warnings": [],
             },
         ],
+        "variants_not_checked": 2,
+        "hgnc_id": "",
+        "hgnc_url": "",
         "drug_annotations": [],
         "more_drug_annotations": [],
         "drug_annotations_unavailable": False,
@@ -227,7 +244,8 @@ def test_sample_alleles_have_their_function():
     samples = lookup.sample_alleles()
 
     assert [sample["name"] for sample in samples] == list(lookup.SAMPLE_ALLELES)
-    assert samples[0] == {"name": "CYP2C19*2", "function": "No function"}
+    assert samples[0] == {"name": "CYP2C19*1", "function": "Normal function"}
+    assert {lookup.parse_allele_query(name)[0] for name in lookup.SAMPLE_ALLELES} == {"CYP2C19"}
 
 
 def test_sample_alleles_skips_missing_samples(dataset):
@@ -244,7 +262,7 @@ def test_records_have_the_fields_the_template_uses(dataset):
     record, _ = lookup.find_allele("CYP2C19*2")
 
     assert required <= record.keys()
-    assert {"hgvs", "rs_id", "impact", "reference", "url"} <= record["variants"][0].keys()
+    assert {"hgvs", "impact", "reference", "url"} <= record["variants"][0].keys()
 
 
 def test_known_genes_is_worked_out_once(dataset):
@@ -371,3 +389,89 @@ def test_guidelines_unavailable_is_passed_on(dataset, clinpgx):
     record, _ = lookup.find_allele("CYP2C19*2")
 
     assert record["drug_annotations"][0]["guidelines_unavailable"] is True
+
+
+def vv_record(hgvs, valid=True):
+    return {
+        "submitted_variant": hgvs,
+        "selected_assembly": "GRCh38",
+        "hgvs_transcript_variant": "NM_000769.4:c.681G>A" if valid else None,
+        "hgvs_genomic_grch38": "NC_000010.11:g.94781859G>A" if valid else None,
+        "hgnc_id": "HGNC:2621",
+        "mane_select": valid,
+        "transcript_description": None,
+        "transcript_url": "https://www.ncbi.nlm.nih.gov/nuccore/NM_000769.4" if valid else None,
+        "protein_url": None,
+        "valid": valid,
+        "warnings": [] if valid else ["ExonBoundaryError: no transcript"],
+    }
+
+
+def test_variants_get_cached_variant_validator_results(dataset, monkeypatch):
+    dataset[0]["variants"].append(make_variant(3, "NG_008384.3:g.3A>G"))
+    dataset[0]["variants"][-1]["position"] = ""
+    cached = {
+        "NC_000010.11:g.94781859G>A": vv_record("NC_000010.11:g.94781859G>A"),
+        "NG_008384.3:g.3A>G": vv_record("NG_008384.3:g.3A>G", valid=False),
+    }
+    monkeypatch.setattr(lookup, "get_cached_validated_variant", cached.get)
+
+    record, _ = lookup.find_allele("CYP2C19*2")
+    valid, unchecked, invalid = record["variants"]
+
+    assert valid["validation"] == "valid"
+    assert valid["grch38"] == "NC_000010.11:g.94781859G>A"
+    assert valid["transcript"] == "NM_000769.4:c.681G>A"
+    assert valid["transcript_url"] == "https://www.ncbi.nlm.nih.gov/nuccore/NM_000769.4"
+    assert unchecked["validation"] == "not_checked"
+    assert invalid["validation"] == "invalid"
+    assert invalid["grch38"] == ""
+    assert invalid["warnings"] == ["ExonBoundaryError: no transcript"]
+    assert unchecked["hgnc_id"] == ""
+    assert record["variants_not_checked"] == 1
+    assert record["hgnc_id"] == "HGNC:2621"
+    assert record["hgnc_url"] == (
+        "https://www.genenames.org/data/gene-symbol-report/#!/hgnc_id/HGNC:2621"
+    )
+
+
+def test_variant_with_no_hgvs_is_not_checked(dataset, monkeypatch):
+    dataset[0]["variants"] = [make_variant(9, "")]
+    dataset[0]["variants"][0]["position"] = ""
+
+    def must_not_run(hgvs):
+        raise AssertionError("empty descriptions are not looked up")
+
+    monkeypatch.setattr(lookup, "get_cached_validated_variant", must_not_run)
+
+    record, _ = lookup.find_allele("CYP2C19*2")
+
+    assert record["variants"][0]["validation"] == "not_checked"
+    assert record["variants_not_checked"] == 1
+
+
+@pytest.mark.parametrize(
+    "frequencies, expected",
+    [
+        ([{"source": "GnomAD", "frequency": 0.160234}], "0.1602"),
+        ([{"source": "GnomAD", "frequency": 3.09891e-06}], "3.1e-06"),
+        ([{"source": "GnomAD", "frequency": 0}], "0.0000"),
+        ([{"source": "GnomAD", "frequency": 1}], "1.0000"),
+        ([{"source": "Other", "frequency": 0.5}], ""),
+        ([{"source": "GnomAD", "frequency": None}], ""),
+        ([], ""),
+        (None, ""),
+    ],
+)
+def test_gnomad_frequency(frequencies, expected):
+    assert lookup.gnomad_frequency({"variantFrequency": frequencies}) == expected
+
+
+def test_variants_show_gnomad_frequency(dataset):
+    dataset[0]["variants"][0]["variantFrequency"] = [
+        {"source": "GnomAD", "frequency": 0.160234}
+    ]
+
+    record, _ = lookup.find_allele("CYP2C19*2")
+
+    assert [v["gnomad_frequency"] for v in record["variants"]] == ["0.1602", ""]

@@ -114,3 +114,20 @@ def test_get_validated_variants_validates_all_descriptions_before_calling_api(ca
         validator.get_validated_variants([HGVS_GENOMIC, ""])
 
     call_api.assert_not_called()
+
+
+# get_cached_validated_variant
+
+
+def test_get_cached_validated_variant_reads_cache_only(call_api, col1a1_response, expected_col1a1):
+    assert validator.get_cached_validated_variant(HGVS_GENOMIC) is None
+
+    cache_response(HGVS_GENOMIC, col1a1_response)
+
+    assert validator.get_cached_validated_variant(f"  {HGVS_GENOMIC} ") == expected_col1a1
+    call_api.assert_not_called()
+
+
+def test_get_cached_validated_variant_rejects_empty():
+    with pytest.raises(ValueError):
+        validator.get_cached_validated_variant("  ")
