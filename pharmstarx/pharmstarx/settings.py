@@ -211,7 +211,8 @@ VARIANT_VALIDATOR_RETRY_BACKOFF = float(
 )
 
 # PharmVar API, used only when an allele is not in the local dataset. Off by
-# default. Each call downloads every allele, which is slow.
+# default. It downloads every allele, which is slow, so the download is cached
+# for a day, and after a failure it is not tried again for 5 minutes.
 PHARMVAR_API_FALLBACK = os.getenv("PHARMVAR_API_FALLBACK", "false").lower() in {
     "1",
     "true",
@@ -220,6 +221,8 @@ PHARMVAR_API_FALLBACK = os.getenv("PHARMVAR_API_FALLBACK", "false").lower() in {
 PHARMVAR_API_KEY = os.getenv("PHARM_VAR_API_KEY")
 PHARMVAR_API_CONNECT_TIMEOUT = float(os.getenv("PHARMVAR_API_CONNECT_TIMEOUT", 5))
 PHARMVAR_API_READ_TIMEOUT = float(os.getenv("PHARMVAR_API_READ_TIMEOUT", 60))
+PHARMVAR_API_CACHE_TTL = int(os.getenv("PHARMVAR_API_CACHE_TTL", 24 * 60 * 60))
+PHARMVAR_API_RETRY_AFTER = int(os.getenv("PHARMVAR_API_RETRY_AFTER", 5 * 60))
 
 # ClinPGx guideline API responses change rarely, so they are cached for a week.
 CLINPGX_GUIDELINE_CACHE_TTL = int(

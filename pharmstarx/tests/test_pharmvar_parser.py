@@ -136,7 +136,8 @@ def test_search_star_returns_unavailable_for_no_match(pharmvar_api):
 
     assert pharmvar_parser.search_star([{"alleleName": "CYP2C19*2"}], "CYP2C19*99") == "Un_available"
     assert pharmvar_parser.search_star([], "CYP2C19*99") == "Un_available"
-    assert len(calls) == 2
+    # The second search uses the cached download.
+    assert len(calls) == 1
 
 
 def test_search_star_finds_allele_from_api_fallback(pharmvar_api):
@@ -190,6 +191,71 @@ def test_api_fallback_errors_return_unavailable(pharmvar_api, error):
 
     assert pharmvar_parser.search_pharmvar_api("CYP2C19*99") == "Un_available"
     assert len(calls) == 1
+    assert pharmvar_parser.pharmvar_api_down() is True
+
+
+def test_api_download_is_cached_and_keeps_only_new_alleles(pharmvar_api):
+    calls, api_alleles = pharmvar_api
+    local = [{"alleleName": "CYP2C19*2"}]
+    api_alleles.extend([
+        {"alleleName": "CYP2C19*2"},
+        {"alleleName": "CYP2C19*98"},
+        {"alleleName": "CYP2C19*99"},
+    ])
+
+    assert pharmvar_parser.search_star(local, "CYP2C19*98") == {"alleleName": "CYP2C19*98"}
+    assert pharmvar_parser.search_star(local, "CYP2C19*99") == {"alleleName": "CYP2C19*99"}
+    assert pharmvar_parser.search_star(local, "CYP2C19*97") == "Un_available"
+    assert len(calls) == 1
+    assert set(pharmvar_parser.cache.get(pharmvar_parser.PHARMVAR_API_CACHE_KEY)) == {
+        "CYP2C19*98",
+        "CYP2C19*99",
+    }
+
+
+def test_api_download_uses_cache_ttl(pharmvar_api, settings, monkeypatch):
+    settings.PHARMVAR_API_CACHE_TTL = 123
+    stored = {}
+
+    class FakeCache:
+        def get(self, key):
+            return None
+
+        def set(self, key, value, timeout):
+            stored[key] = timeout
+
+    monkeypatch.setattr(pharmvar_parser, "cache", FakeCache())
+
+    pharmvar_parser.fetch_new_pharmvar_alleles()
+
+    assert stored == {pharmvar_parser.PHARMVAR_API_CACHE_KEY: 123}
+
+
+def test_api_is_not_retried_soon_after_a_failure(pharmvar_api, settings):
+    calls, api_alleles = pharmvar_api
+    calls.error = pharmvar_parser.requests.ConnectionError("down")
+
+    assert pharmvar_parser.search_pharmvar_api("CYP2C19*99") == "Un_available"
+    calls.error = None
+    api_alleles.append({"alleleName": "CYP2C19*99"})
+    assert pharmvar_parser.search_pharmvar_api("CYP2C19*99") == "Un_available"
+    assert len(calls) == 1
+
+    # Once the retry window has passed, PharmVar is asked again.
+    pharmvar_parser.cache.delete(pharmvar_parser.PHARMVAR_API_DOWN_KEY)
+    assert pharmvar_parser.search_pharmvar_api("CYP2C19*99") == {"alleleName": "CYP2C19*99"}
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize(
+    "fallback, key, expected",
+    [(True, "test-key", True), (True, None, False), (False, "test-key", False)],
+)
+def test_pharmvar_api_enabled(settings, fallback, key, expected):
+    settings.PHARMVAR_API_FALLBACK = fallback
+    settings.PHARMVAR_API_KEY = key
+
+    assert pharmvar_parser.pharmvar_api_enabled() is expected
 
 
 # filter

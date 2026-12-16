@@ -199,11 +199,64 @@ def test_find_allele_fills_missing_fields(dataset):
     assert record["variants"] == []
 
 
-def test_find_allele_reports_unknown_allele(dataset):
+def test_find_allele_says_live_search_is_off(dataset):
     assert lookup.find_allele("cyp2c19 *99") == (
         None,
-        "No PharmVar record found for CYP2C19*99.",
+        "CYP2C19*99 is not in the local PharmVar dataset. "
+        "Live PharmVar search is switched off on this server.",
     )
+
+
+@pytest.fixture
+def live_pharmvar(settings, monkeypatch):
+    """Switch the PharmVar API fallback on, with an API that has no new alleles."""
+    settings.PHARMVAR_API_FALLBACK = True
+    settings.PHARMVAR_API_KEY = "test-key"
+
+    class Response:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return []
+
+    monkeypatch.setattr(lookup.pv.requests, "get", lambda url, **kwargs: Response())
+
+
+def test_find_allele_says_live_search_found_nothing(dataset, live_pharmvar):
+    assert lookup.find_allele("CYP2C19*99") == (
+        None,
+        "No PharmVar record found for CYP2C19*99, locally or live from PharmVar.",
+    )
+
+
+def test_find_allele_says_live_search_is_not_working(dataset, live_pharmvar, monkeypatch):
+    def down(url, **kwargs):
+        raise lookup.pv.requests.Timeout("too slow")
+
+    monkeypatch.setattr(lookup.pv.requests, "get", down)
+
+    assert lookup.find_allele("CYP2C19*99") == (
+        None,
+        "CYP2C19*99 is not in the local PharmVar dataset, and live PharmVar "
+        "search is not working. Try again in a few minutes.",
+    )
+
+
+def test_find_allele_shows_allele_found_live(dataset, live_pharmvar, monkeypatch):
+    class Response:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return [make_allele(alleleName="CYP2C19*71", pvId="PV09999")]
+
+    monkeypatch.setattr(lookup.pv.requests, "get", lambda url, **kwargs: Response())
+
+    record, message = lookup.find_allele("CYP2C19*71")
+
+    assert message == ""
+    assert record["allele_name"] == "CYP2C19*71"
 
 
 def test_find_allele_lists_genes_for_unknown_gene(dataset):

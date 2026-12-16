@@ -239,6 +239,25 @@ To clear the cache (results and login tokens):
 python manage.py shell -c "from django.core.cache import cache; cache.clear()"
 ```
 
+## PharmVar live search
+
+Searches use the local PharmVar dataset (`pgx_search_app/data/pharmvar_dataset.json`). An allele added to PharmVar after that file was downloaded is only found if the live PharmVar search is switched on. It is off by default.
+
+When it is on and an allele is not in the local file, the app downloads every allele from the PharmVar API. The first such search can take up to a minute. The download is cached for a day, so later searches for any missing allele are instant. If PharmVar fails, it is not tried again for 5 minutes, so searches do not each wait for a timeout.
+
+The search page says which case applies: live search switched off, live search not working, or not found locally or live.
+
+Put these in `pharmstarx/.env`:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PHARMVAR_API_FALLBACK` | `false` | `true` to search PharmVar live for alleles missing from the local file |
+| `PHARM_VAR_API_KEY` | none | PharmVar API key; live search stays off without it |
+| `PHARMVAR_API_CONNECT_TIMEOUT` | `5` | Seconds to wait for a connection |
+| `PHARMVAR_API_READ_TIMEOUT` | `60` | Seconds to wait for the download |
+| `PHARMVAR_API_CACHE_TTL` | `86400` (1 day) | How long the download is kept |
+| `PHARMVAR_API_RETRY_AFTER` | `300` (5 minutes) | How long to wait after a failure before asking PharmVar again |
+
 ## TODO: replace demo data with real data
 
 > **The current fields are a starting set, not the final design.** The demo record has six fields because that was enough to build the page. Real data will add more (several defining variants, transcript HGVS, drug information, guideline links), and the page will grow to show them. Adding a field should only need changes to the data source and the template, **not** to the lookup or view logic. Keep the six existing fields so current tests and layout keep working.

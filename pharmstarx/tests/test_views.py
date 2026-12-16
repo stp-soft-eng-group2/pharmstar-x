@@ -47,7 +47,7 @@ def test_unknown_allele_shows_not_found(client):
     response = client.post(HOME, {"allele": "CYP2C19*99"})
 
     assertContains(response, "No record found")
-    assertContains(response, "No PharmVar record found for CYP2C19*99.")
+    assertContains(response, "CYP2C19*99 is not in the local PharmVar dataset.")
 
 
 def test_invalid_input_shows_format_hint(client):

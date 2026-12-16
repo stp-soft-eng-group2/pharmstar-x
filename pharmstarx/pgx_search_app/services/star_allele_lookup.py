@@ -287,6 +287,21 @@ def find_drug_annotations(allele_name):
     return main, more, False
 
 
+def not_found_message(allele_name):
+    """Why an allele has no record, saying whether PharmVar was searched live."""
+    if not pv.pharmvar_api_enabled():
+        return (
+            f"{allele_name} is not in the local PharmVar dataset. "
+            "Live PharmVar search is switched off on this server."
+        )
+    if pv.pharmvar_api_down():
+        return (
+            f"{allele_name} is not in the local PharmVar dataset, and live PharmVar "
+            "search is not working. Try again in a few minutes."
+        )
+    return f"No PharmVar record found for {allele_name}, locally or live from PharmVar."
+
+
 def find_allele(query):
     """Look up the allele typed into the search box.
 
@@ -308,7 +323,7 @@ def find_allele(query):
 
     found = pv.search_star(get_pharmvar_data(), f"{gene}{allele}")
     if found == "Un_available":
-        return None, f"No PharmVar record found for {gene}{allele}."
+        return None, not_found_message(f"{gene}{allele}")
 
     record = build_record(found)
     record["variants_not_checked"] = add_validation(record["variants"])
