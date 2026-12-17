@@ -23,14 +23,14 @@ def call_api(auth):
 
 
 def cache_response(hgvs_genomic, response):
-    variant = validator._normalize_variant(validator._grch38_variant(hgvs_genomic))
+    variant = validator._normalize_variant(validator._variant_request(hgvs_genomic))
     cache.set(validator._variant_cache_key(variant), response)
 
 
 # get_validated_variant
 
 
-def test_get_validated_variant_requests_grch38_mane_and_caches(
+def test_get_validated_variant_requests_matching_build_mane_and_caches(
     call_api, col1a1_response, expected_col1a1
 ):
     call_api.return_value = col1a1_response
@@ -43,7 +43,8 @@ def test_get_validated_variant_requests_grch38_mane_and_caches(
     assert call_api.call_args.args[2] == [
         {
             "variant_description": [HGVS_GENOMIC],
-            "genome_build": "GRCh38",
+            # NC_000017.10 is a GRCh37 chromosome accession
+            "genome_build": "GRCh37",
             "select_transcripts": ["mane_select"],
         }
     ]
@@ -131,3 +132,11 @@ def test_get_cached_validated_variant_reads_cache_only(call_api, col1a1_response
 def test_get_cached_validated_variant_rejects_empty():
     with pytest.raises(ValueError):
         validator.get_cached_validated_variant("  ")
+
+
+def test_grch38_descriptions_are_sent_as_grch38(call_api, col1a1_response):
+    call_api.return_value = col1a1_response
+
+    validator.get_validated_variant("NC_000017.11:g.50198002C>A")
+
+    assert call_api.call_args.args[2][0]["genome_build"] == "GRCh38"

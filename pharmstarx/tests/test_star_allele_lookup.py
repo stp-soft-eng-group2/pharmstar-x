@@ -444,8 +444,9 @@ def test_guidelines_unavailable_is_passed_on(dataset, clinpgx):
     assert record["drug_annotations"][0]["guidelines_unavailable"] is True
 
 
-def vv_record(hgvs, valid=True):
+def vv_record(hgvs, valid=True, flag=None):
     return {
+        "flag": flag or ("gene_variant" if valid else "warning"),
         "submitted_variant": hgvs,
         "selected_assembly": "GRCh38",
         "hgvs_transcript_variant": "NM_000769.4:c.681G>A" if valid else None,
@@ -477,7 +478,7 @@ def test_variants_get_cached_variant_validator_results(dataset, monkeypatch):
     assert valid["transcript"] == "NM_000769.4:c.681G>A"
     assert valid["transcript_url"] == "https://www.ncbi.nlm.nih.gov/nuccore/NM_000769.4"
     assert unchecked["validation"] == "not_checked"
-    assert invalid["validation"] == "invalid"
+    assert invalid["validation"] == "warning"
     assert invalid["grch38"] == ""
     assert invalid["warnings"] == ["ExonBoundaryError: no transcript"]
     assert unchecked["hgnc_id"] == ""
@@ -528,3 +529,23 @@ def test_variants_show_gnomad_frequency(dataset):
     record, _ = lookup.find_allele("CYP2C19*2")
 
     assert [v["gnomad_frequency"] for v in record["variants"]] == ["0.1602", ""]
+
+
+def test_variant_outside_the_transcript_keeps_its_grch38_locus(dataset, monkeypatch):
+    intergenic = vv_record("NC_000010.11:g.94781859G>A", valid=False, flag="intergenic")
+    intergenic.update(
+        hgvs_genomic_grch38="NC_000010.11:g.94761900C>T",
+        warnings=["TranscriptIdentificationWarning: no transcript overlaps"],
+    )
+    monkeypatch.setattr(
+        lookup, "get_cached_validated_variant",
+        lambda hgvs: intergenic if hgvs == "NC_000010.11:g.94781859G>A" else None,
+    )
+
+    record, _ = lookup.find_allele("CYP2C19*2")
+    variant = record["variants"][0]
+
+    assert variant["validation"] == "no_transcript"
+    assert variant["grch38"] == "NC_000010.11:g.94761900C>T"
+    assert variant["transcript"] == ""
+    assert record["hgnc_id"] == "HGNC:2621"

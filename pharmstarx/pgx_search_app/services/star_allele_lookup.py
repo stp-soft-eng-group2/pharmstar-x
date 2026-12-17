@@ -13,7 +13,9 @@ one of the allele's variants has been checked.
 
 Each entry in "variants" has: hgvs, impact, reference, url,
 gnomad_frequency (PharmVar's copy of the gnomAD frequency, as text), validator_hgvs (the description sent to VariantValidator), and from the
-VariantValidator cache: validation ("valid", "invalid" or "not_checked"),
+VariantValidator cache: validation ("valid"; "no_transcript" for a variant
+outside the transcript, such as a promoter variant, which still has a GRCh38
+locus; "warning" when VariantValidator could not interpret it; or "not_checked"),
 grch38, transcript, transcript_url, hgnc_id and warnings. "variants_not_checked" counts
 the variants with no cached VariantValidator result.
 
@@ -199,8 +201,14 @@ def add_validation(variants):
                 warnings=[],
             )
             continue
+        if summary["valid"]:
+            validation = "valid"
+        elif summary["flag"] == "intergenic":
+            validation = "no_transcript"
+        else:
+            validation = "warning"
         variant.update(
-            validation="valid" if summary["valid"] else "invalid",
+            validation=validation,
             grch38=summary["hgvs_genomic_grch38"] or "",
             transcript=summary["hgvs_transcript_variant"] or "",
             transcript_url=summary["transcript_url"] or "",

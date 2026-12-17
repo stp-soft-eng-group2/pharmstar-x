@@ -22,7 +22,7 @@
     <section class="intro" aria-labelledby="page-title">
       <p class="eyebrow">STAR ALLELE SEARCH <span>01 / 01</span></p>
       <h1 id="page-title">Find a star allele.</h1>
-      <p class="intro-copy">Search CYP2C19 star alleles, or those of any other pharmacogene in PharmVar, such as CYP2D6 and CYP2C9.</p>
+      <p class="intro-copy">Search CYP2C19 star alleles.</p>
     </section>
 
     <section class="search-panel" aria-label="Search star alleles">
@@ -98,8 +98,11 @@
                     {% if variant.validation == "valid" %}
                       <td class="variant-value">{{ variant.grch38|default:"-" }}</td>
                       <td class="variant-value">{% if variant.transcript_url %}<a href="{{ variant.transcript_url }}" target="_blank" rel="noopener noreferrer">{{ variant.transcript|default:"-" }}</a>{% else %}{{ variant.transcript|default:"-" }}{% endif %}</td>
-                    {% elif variant.validation == "invalid" %}
-                      <td colspan="2" class="validation-note" title="{{ variant.warnings|join:' ' }}">VariantValidator could not validate this variant</td>
+                    {% elif variant.validation == "no_transcript" %}
+                      <td class="variant-value">{{ variant.grch38|default:"-" }}</td>
+                      <td class="validation-note" title="{{ variant.warnings|join:' ' }}">Outside the transcript</td>
+                    {% elif variant.validation == "warning" %}
+                      <td colspan="2" class="validation-note" title="{{ variant.warnings|join:' ' }}">VariantValidator returned a warning</td>
                     {% else %}
                       <td colspan="2" class="validation-note">Not checked yet</td>
                     {% endif %}
@@ -136,7 +139,7 @@
           {% endif %}
           {% include "pgx_search_app/_level_legend.html" %}
         {% endif %}
-        <p class="result-disclaimer">For research and education. Not a clinical interpretation.</p>
+        <p class="result-disclaimer">For research and education.</p>
       </section>
     {% elif searched %}
       <section class="empty-result" role="status" aria-live="polite">
@@ -158,7 +161,7 @@
     {% endif %}
 
     <footer class="page-footer">
-      <span>PHARMSTAR X <i></i> FOR RESEARCH AND EDUCATION, NOT CLINICAL USE</span>
+      <span>PHARMSTAR X <i></i> FOR RESEARCH AND EDUCATION ONLY</span>
       <span class="data-sources">Data from
         <a href="https://www.pharmvar.org/" target="_blank" rel="noopener noreferrer">PharmVar</a>,
         <a href="https://www.clinpgx.org/" target="_blank" rel="noopener noreferrer">ClinPGx</a> and

@@ -1,6 +1,10 @@
 import copy
 
+import pytest
+
 from pgx_search_app.services.variant_summary import (
+    GRCH37_ACCESSIONS,
+    genome_build_for,
     response_body,
     summarise_variant,
     variant_entries,
@@ -59,6 +63,7 @@ def test_summary_of_warning_response_is_invalid():
     summary = summarise_variant("NC_000017.10:g.1A>G", response)
 
     assert summary["valid"] is False
+    assert summary["flag"] == "warning"
     assert summary["warnings"] == [warning]
     assert summary["selected_assembly"] == "GRCh38"
     for field in (
@@ -87,6 +92,7 @@ def test_summary_of_intergenic_response_keeps_grch38_locus():
     summary = summarise_variant("NC_000017.10:g.1A>G", response)
 
     assert summary["valid"] is False
+    assert summary["flag"] == "intergenic"
     assert summary["hgvs_genomic_grch38"] == "NC_000017.11:g.1A>G"
 
 
@@ -101,3 +107,27 @@ def test_summary_of_empty_response():
 def test_response_helpers_ignore_non_dict_input():
     assert response_body(["not", "a", "dict"]) == {}
     assert variant_entries(None) == []
+
+
+@pytest.mark.parametrize(
+    "hgvs, build",
+    [
+        ("NC_000010.10:g.96521657C>T", "GRCh37"),
+        ("NC_000010.11:g.94761900C>T", "GRCh38"),
+        ("NC_000022.10:g.42522613G>C", "GRCh37"),
+        ("NC_000023.10:g.1A>G", "GRCh37"),
+        (" NC_000019.9:g.1A>G", "GRCh37"),
+        ("NC_000019.10:g.1A>G", "GRCh38"),
+        ("NM_000769.4:c.681G>A", "GRCh38"),
+        ("NG_008384.3:g.17687A>G", "GRCh38"),
+        ("not hgvs", "GRCh38"),
+    ],
+)
+def test_genome_build_follows_chromosome_accession(hgvs, build):
+    assert genome_build_for(hgvs) == build
+
+
+def test_every_grch37_chromosome_is_listed():
+    chromosomes = {accession.split(".")[0] for accession in GRCH37_ACCESSIONS}
+
+    assert chromosomes == {f"NC_{number:06d}" for number in range(1, 25)}

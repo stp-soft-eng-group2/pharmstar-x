@@ -150,11 +150,11 @@ The view only calls `find_allele(query)`, which returns `(record, message)`: one
 | Section | Fields | Source |
 |---|---|---|
 | Allele | gene, HGNC ID, star allele, function, PharmVar evidence, activity score, allele type (core or sub-allele), haplotype HGVS, link to PharmVar | Local PharmVar dataset; HGNC ID from VariantValidator |
-| Defining variants | PharmVar HGVS and build, GRCh38 HGVS, MANE Select transcript HGVS (linked to NCBI), impact, gnomAD frequency | PharmVar; GRCh38 and transcript from VariantValidator (cache only, see below) |
+| Defining variants | PharmVar HGVS and build, GRCh38 HGVS, MANE Select transcript HGVS (linked to NCBI), impact, gnomAD frequency | PharmVar; GRCh38 and transcript from VariantValidator |
 | Drug annotations | drug, ClinPGx level of evidence, phenotype category and phenotypes, annotation text, link to ClinPGx | ClinPGx summary annotations (TSV files in `pgx_search_app/clinpgx/clinpgx_data/`) |
 | Per drug | drug labels (source, PGx level, dosing, alternative drug and other guidance flags) and CPIC/DPWG guidelines | ClinPGx drug labels TSV; guidelines from the ClinPGx API |
 
-Annotations at Levels 1A to 2B are shown first; Levels 3, 4 and unknown are collapsed under a "lower-evidence annotations" heading. A legend explains the evidence levels and PGx levels, and the badges have tooltips. The page footer names the data sources and says the tool is for research and education, not clinical use.
+Annotations at Levels 1A to 2B are shown first; Levels 3, 4 and unknown are collapsed under a "lower-evidence annotations" heading. A legend explains the evidence levels and PGx levels, and the badges have tooltips.
 
 ### How searches stay fast
 
@@ -162,7 +162,7 @@ Each source is slow the first time, so the page relies on caches (the persistent
 
 - **PharmVar and ClinPGx files** are read once per process. The first search after starting the server takes about 2 to 3 seconds; later ones well under a second.
 - **ClinPGx guidelines** come from the ClinPGx API, one request per drug, and are cached for 7 days (`CLINPGX_GUIDELINE_CACHE_TTL`). The first search for an allele with many drugs can take 10 to 20 seconds. If the API does not respond, the drug shows "Some guidelines could not be checked".
-- **VariantValidator** takes 5 to 40 seconds per uncached variant, so the page **never calls it**: it only reads cached results. Variants not yet validated show "Not checked yet", and the HGNC ID shows "-" until one variant of the allele is validated.
+- **VariantValidator** takes 5 to 40 seconds per uncached variant, so the page **never calls it**: it only reads cached results. Variants not yet validated show "Not checked yet", and the HGNC ID shows "-" until one variant of the allele is validated. A variant outside the transcript, such as the CYP2C19*17 promoter variant, shows its GRCh38 position and "Outside the transcript"; one VariantValidator could not interpret shows "VariantValidator returned a warning" (hover for the reason).
 
 Warm the caches after deploying or clearing them:
 
@@ -190,7 +190,7 @@ Sub-alleles can have many variants (CYP2D6*4.001 has 37), so `--all-core --varia
 - **The local PharmVar file is a snapshot.** Newer alleles are only found with the [PharmVar live search](#pharmvar-live-search) switched on.
 - **gnomAD frequency** is PharmVar's copy: one overall figure, with no population breakdown or gnomAD version.
 
-### Open questions (with the user requirement owner)
+### Open questions
 
 - A drug label with no PGx level is shown as "Not stated". Should it be "Criteria Not Met"?
 - The allele function replaced the "example phenotype" row. Is that enough, or is a per-allele phenotype needed?
@@ -223,7 +223,7 @@ The cache uses [diskcache](https://grantjenks.com/docs/diskcache/), so it is sha
 
 ### Using it in a view
 
-Both functions validate against GRCh38 and return the MANE Select transcript.
+Both functions send each description with the build of its chromosome accession (for example `NC_000010.10` is GRCh37, `NC_000010.11` is GRCh38; see `genome_build_for` in `variant_summary.py`) and return the GRCh38 locus and the MANE Select transcript. Sending a GRCh37 accession as GRCh38 makes VariantValidator reject variants outside a transcript. The record's `flag` is VariantValidator's result type: `gene_variant`, `intergenic` or `warning`.
 
 ```python
 from pgx_search_app.services.variant_validator import (
@@ -266,13 +266,13 @@ Each record is a flat dictionary:
 
 ### Management command and cache warm-up
 
-`validate_variants` prints the full API response as JSON. It uses the same cache as the views, so running it with `--genome-build GRCh38` warms the cache for them.
+`validate_variants` prints the full API response as JSON. It uses the same cache as the views when given the same build as `genome_build_for` (GRCh37 for `NC_0000NN` GRCh37 accessions, otherwise GRCh38).
 
 ```bash
 cd pharmstarx
 
 # One variant
-python manage.py validate_variants --variant "NC_000017.10:g.48275363C>A" --genome-build GRCh38
+python manage.py validate_variants --variant "NC_000017.10:g.48275363C>A" --genome-build GRCh37
 
 # Several variants from a JSON list of {"description": ..., "genome_build": ...}
 python manage.py validate_variants --input variants.json
@@ -281,7 +281,7 @@ python manage.py validate_variants --input variants.json
 To warm the cache with every HGVS genomic (NC_) description in the PharmVar dataset (about 3,800), write them to a file and pass it to the command. Do not commit the file.
 
 ```bash
-python -c "import json; d=json.load(open('pgx_search_app/data/pharmvar_dataset.json')); descriptions=sorted({v['hgvs'] for a in d for v in (a.get('variants') or []) if (v.get('hgvs') or '').startswith('NC_')}); json.dump([{'description': c, 'genome_build': 'GRCh38'} for c in descriptions], open('pharmvar_hgvs_genomic.json', 'w'), indent=2)"
+python -c "import json; from pgx_search_app.services.variant_summary import genome_build_for; d=json.load(open('pgx_search_app/data/pharmvar_dataset.json')); descriptions=sorted({v['hgvs'] for a in d for v in (a.get('variants') or []) if (v.get('hgvs') or '').startswith('NC_')}); json.dump([{'description': c, 'genome_build': genome_build_for(c)} for c in descriptions], open('pharmvar_hgvs_genomic.json', 'w'), indent=2)"
 python manage.py validate_variants --input pharmvar_hgvs_genomic.json > /dev/null
 ```
 
