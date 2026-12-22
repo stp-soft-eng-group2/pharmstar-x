@@ -190,13 +190,6 @@ Sub-alleles can have many variants (CYP2D6*4.001 has 37), so `--all-core --varia
 - **The local PharmVar file is a snapshot.** Newer alleles are only found with the [PharmVar live search](#pharmvar-live-search) switched on.
 - **gnomAD frequency** is PharmVar's copy: one overall figure, with no population breakdown or gnomAD version.
 
-### Open questions
-
-- A drug label with no PGx level is shown as "Not stated". Should it be "Criteria Not Met"?
-- The allele function replaced the "example phenotype" row. Is that enough, or is a per-allele phenotype needed?
-- Should Levels 3 and 4 stay collapsed by default?
-- Links for the ClinPGx evidence-level and PGx-level pages: the legend links to the ClinPGx home page until the exact pages are confirmed (`clinpgx_levels.py`).
-- Licence and attribution wording for PharmVar, ClinPGx and VariantValidator data.
 
 ## VariantValidator service
 
