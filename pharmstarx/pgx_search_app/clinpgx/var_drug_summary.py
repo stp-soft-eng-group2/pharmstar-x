@@ -56,6 +56,9 @@ def get_summary_annotation(star_allele):
                 "Phenotype Category": record["Phenotype Category"],
                 "Variant/Haplotypes": record["Variant/Haplotypes"],
                 "Summary Annotation ID": record["Summary Annotation ID"],
+                # the disease or condition studied, e.g. "Epilepsy"
+                "Phenotype(s)": record.get("Phenotype(s)", ""),
+                "URL": record.get("URL", ""),
                 #this creates an empty list for star allele summary function                    
                 "Allele Matches":[], 
                 })
@@ -113,8 +116,8 @@ def search_summary_annotations(star_allele):
     """
 
     logger.info("Starting search for summary annotation..")
-    #remove whitespaces    
-    clean_allele = star_allele.strip()
+    #remove whitespaces and normalises star allele capitalisation    
+    clean_allele = "".join(star_allele.split()).upper()
 
     # separates * to use as inout in get_allele_summary function
     gene, separator, star = clean_allele.partition("*")

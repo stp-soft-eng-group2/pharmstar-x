@@ -28,6 +28,7 @@ def expected_col1a1():
         ),
         "transcript_url": "https://www.ncbi.nlm.nih.gov/nuccore/NM_000088.4",
         "protein_url": "https://www.ncbi.nlm.nih.gov/nuccore/NP_000079.2",
+        "flag": "gene_variant",
         "valid": True,
         "warnings": [],
     }

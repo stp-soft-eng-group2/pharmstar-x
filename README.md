@@ -132,17 +132,64 @@ Ctrl + C
 
 ## User interface
 
-PharmStar X is a single-page app. The star allele search is the home page, at http://localhost:8000/ when running locally. There is one template and one stylesheet.
+PharmStar X is a single-page app. The star allele search is the home page, at http://localhost:8000/ when running locally. CYP2C19 is the gene the tool must cover first, so the sample searches are CYP2C19 alleles, but any star allele in the PharmVar dataset can be searched (15 genes).
 
 | Part | File |
 |---|---|
-| Page | `pgx_search_app/templates/pgx_search_app/star_allele_search.html` |
+| Page | `pgx_search_app/templates/pgx_search_app/star_allele_search.html`, with `_drug_annotation_table.html` and `_level_legend.html` |
 | Styles | `pgx_search_app/static/pgx_search_app/style.css` |
 | View | `pgx_search_app/views.py` (`star_allele_search`) |
 | Lookup | `pgx_search_app/services/star_allele_lookup.py` (`find_allele`) |
-| Demo data | `pgx_search_app/services/star_allele_demo_data.py` |
+| ClinPGx level wording | `pgx_search_app/services/clinpgx_levels.py` |
+| Cache warm-up | `pgx_search_app/management/commands/warm_clinpgx_cache.py` |
 
-The page currently shows **demo data** for CYP2C19 `*1`, `*2` and `*17` only. The view only calls `find_allele(query)`, which returns `(record, message)`. Moving to real data means changing what `find_allele` returns; the view and page layout stay the same. See [TODO: replace demo data with real data](#todo-replace-demo-data-with-real-data).
+The view only calls `find_allele(query)`, which returns `(record, message)`: one flat record per allele, or a message saying why there is none. The module docstring in `star_allele_lookup.py` lists every field. A new field only needs changes there and in the template, not in the view.
+
+### What a search shows and where it comes from
+
+| Section | Fields | Source |
+|---|---|---|
+| Allele | gene, HGNC ID, star allele, function, PharmVar evidence, activity score, allele type (core or sub-allele), haplotype HGVS, link to PharmVar | Local PharmVar dataset; HGNC ID from VariantValidator |
+| Defining variants | PharmVar HGVS and build, GRCh38 HGVS, MANE Select transcript HGVS (linked to NCBI), impact, gnomAD frequency | PharmVar; GRCh38 and transcript from VariantValidator |
+| Drug annotations | drug, ClinPGx level of evidence, phenotype category and phenotypes, annotation text, link to ClinPGx | ClinPGx summary annotations (TSV files in `pgx_search_app/clinpgx/clinpgx_data/`) |
+| Per drug | drug labels (source, PGx level, dosing, alternative drug and other guidance flags) and CPIC/DPWG guidelines | ClinPGx drug labels TSV; guidelines from the ClinPGx API |
+
+Annotations at Levels 1A to 2B are shown first; Levels 3, 4 and unknown are collapsed under a "lower-evidence annotations" heading. A legend explains the evidence levels and PGx levels, and the badges have tooltips.
+
+### How searches stay fast
+
+Each source is slow the first time, so the page relies on caches (the persistent cache in `.cache/django`, see [VariantValidator service](#variantvalidator-service)):
+
+- **PharmVar and ClinPGx files** are read once per process. The first search after starting the server takes about 2 to 3 seconds; later ones well under a second.
+- **ClinPGx guidelines** come from the ClinPGx API, one request per drug, and are cached for 7 days (`CLINPGX_GUIDELINE_CACHE_TTL`). The first search for an allele with many drugs can take 10 to 20 seconds. If the API does not respond, the drug shows "Some guidelines could not be checked".
+- **VariantValidator** takes 5 to 40 seconds per uncached variant, so the page **never calls it**: it only reads cached results. Variants not yet validated show "Not checked yet", and the HGNC ID shows "-" until one variant of the allele is validated. A variant outside the transcript, such as the CYP2C19*17 promoter variant, shows its GRCh38 position and "Outside the transcript"; one VariantValidator could not interpret shows "VariantValidator returned a warning" (hover for the reason).
+
+Warm the caches after deploying or clearing them:
+
+```bash
+cd pharmstarx
+
+# ClinPGx guidelines for the sample alleles
+python manage.py warm_clinpgx_cache
+
+# Also validate their defining variants with VariantValidator
+python manage.py warm_clinpgx_cache --variants
+
+# Named alleles, or every core allele (831; slow the first time)
+python manage.py warm_clinpgx_cache CYP2C19*3 CYP2D6*10 --variants
+python manage.py warm_clinpgx_cache --all-core
+```
+
+Sub-alleles can have many variants (CYP2D6*4.001 has 37), so `--all-core --variants` runs for hours. It can be stopped and run again: what is already cached is not fetched again.
+
+### Known limitations
+
+- **DPYD cannot be searched.** PharmVar names its 468 DPYD alleles by rsID (e.g. `rs3918290`), not `GENE*N`, and the search box only accepts star alleles.
+- **Legacy names are not recognised.** Names such as `CYP2D6*2A` or `DPYD*2A` are not PharmVar allele names, so they are rejected as invalid input.
+- **ClinPGx annotates core alleles.** A sub-allele such as `CYP2D6*4.001` usually has no drug annotations; the page suggests searching the core allele.
+- **The local PharmVar file is a snapshot.** Newer alleles are only found with the [PharmVar live search](#pharmvar-live-search) switched on.
+- **gnomAD frequency** is PharmVar's copy: one overall figure, with no population breakdown or gnomAD version.
+
 
 ## VariantValidator service
 
@@ -169,7 +216,7 @@ The cache uses [diskcache](https://grantjenks.com/docs/diskcache/), so it is sha
 
 ### Using it in a view
 
-Both functions validate against GRCh38 and return the MANE Select transcript.
+Both functions send each description with the build of its chromosome accession (for example `NC_000010.10` is GRCh37, `NC_000010.11` is GRCh38; see `genome_build_for` in `variant_summary.py`) and return the GRCh38 locus and the MANE Select transcript. Sending a GRCh37 accession as GRCh38 makes VariantValidator reject variants outside a transcript. The record's `flag` is VariantValidator's result type: `gene_variant`, `intergenic` or `warning`.
 
 ```python
 from pgx_search_app.services.variant_validator import (
@@ -212,13 +259,13 @@ Each record is a flat dictionary:
 
 ### Management command and cache warm-up
 
-`validate_variants` prints the full API response as JSON. It uses the same cache as the views, so running it with `--genome-build GRCh38` warms the cache for them.
+`validate_variants` prints the full API response as JSON. It uses the same cache as the views when given the same build as `genome_build_for` (GRCh37 for `NC_0000NN` GRCh37 accessions, otherwise GRCh38).
 
 ```bash
 cd pharmstarx
 
 # One variant
-python manage.py validate_variants --variant "NC_000017.10:g.48275363C>A" --genome-build GRCh38
+python manage.py validate_variants --variant "NC_000017.10:g.48275363C>A" --genome-build GRCh37
 
 # Several variants from a JSON list of {"description": ..., "genome_build": ...}
 python manage.py validate_variants --input variants.json
@@ -227,9 +274,11 @@ python manage.py validate_variants --input variants.json
 To warm the cache with every HGVS genomic (NC_) description in the PharmVar dataset (about 3,800), write them to a file and pass it to the command. Do not commit the file.
 
 ```bash
-python -c "import json; d=json.load(open('pgx_search_app/data/pharmvar_dataset.json')); descriptions=sorted({v['hgvs'] for a in d for v in (a.get('variants') or []) if (v.get('hgvs') or '').startswith('NC_')}); json.dump([{'description': c, 'genome_build': 'GRCh38'} for c in descriptions], open('pharmvar_hgvs_genomic.json', 'w'), indent=2)"
+python -c "import json; from pgx_search_app.services.variant_summary import genome_build_for; d=json.load(open('pgx_search_app/data/pharmvar_dataset.json')); descriptions=sorted({v['hgvs'] for a in d for v in (a.get('variants') or []) if (v.get('hgvs') or '').startswith('NC_')}); json.dump([{'description': c, 'genome_build': genome_build_for(c)} for c in descriptions], open('pharmvar_hgvs_genomic.json', 'w'), indent=2)"
 python manage.py validate_variants --input pharmvar_hgvs_genomic.json > /dev/null
 ```
+
+For the variants of particular alleles, `warm_clinpgx_cache --variants` (see [How searches stay fast](#how-searches-stay-fast)) is simpler.
 
 An uncached variant can take up to 30 seconds, so a full warm-up runs for many hours. The command stops at the first error, but everything validated before it stays cached, so running it again carries on where it stopped.
 
@@ -239,64 +288,55 @@ To clear the cache (results and login tokens):
 python manage.py shell -c "from django.core.cache import cache; cache.clear()"
 ```
 
-## TODO: replace demo data with real data
+## PharmVar live search
 
-> **The current fields are a starting set, not the final design.** The demo record has six fields because that was enough to build the page. Real data will add more (several defining variants, transcript HGVS, drug information, guideline links), and the page will grow to show them. Adding a field should only need changes to the data source and the template, **not** to the lookup or view logic. Keep the six existing fields so current tests and layout keep working.
+Searches use the local PharmVar dataset (`pgx_search_app/data/pharmvar_dataset.json`). An allele added to PharmVar after that file was downloaded is only found if the live PharmVar search is switched on. It is off by default.
 
-### Where each field will come from
+When it is on and an allele is not in the local file, the app downloads every allele from the PharmVar API. The first such search can take up to a minute. The download is cached for a day, so later searches for any missing allele are instant. If PharmVar fails, it is not tried again for 5 minutes, so searches do not each wait for a timeout.
 
-| Field | Demo value | Real source (proposed) |
+The search page says which case applies: live search switched off, live search not working, or not found locally or live.
+
+Put these in `pharmstarx/.env`:
+
+| Variable | Default | Purpose |
 |---|---|---|
-| `gene` | `CYP2C19` | PharmVar `geneSymbol` |
-| `allele` | `*2` | PharmVar `coreAllele` / `alleleName` (e.g. `CYP2C9*49`, `CYP2C9*49.001`) |
-| `variant` | one HGVS string | PharmVar `variants[].hgvs`, enriched by `get_validated_variants()` (transcript HGVS, GRCh38 HGVS, HGNC ID). Will become a list. |
-| `function` | `No function` | PharmVar `function` |
-| `phenotype` | example text | To decide. PharmVar has no phenotype per allele, only an `activityScore` for some genes; ClinPGX gives a `phenotype_category` per drug. |
-| `evidence` | `Illustrative content` | PharmVar `evidenceLevel`, and ClinPGX `level_of_evidence` per drug |
-| *(new)* drugs | none | `get_clinpgx_data("CYP2C19*2")`: drug, level of evidence, phenotype category, summary, drug labels, guidelines |
+| `PHARMVAR_API_FALLBACK` | `false` | `true` to search PharmVar live for alleles missing from the local file |
+| `PHARM_VAR_API_KEY` | none | PharmVar API key; live search stays off without it |
+| `PHARMVAR_API_CONNECT_TIMEOUT` | `5` | Seconds to wait for a connection |
+| `PHARMVAR_API_READ_TIMEOUT` | `60` | Seconds to wait for the download |
+| `PHARMVAR_API_CACHE_TTL` | `86400` (1 day) | How long the download is kept |
+| `PHARMVAR_API_RETRY_AFTER` | `300` (5 minutes) | How long to wait after a failure before asking PharmVar again |
 
-### Store the data in Django models (SQLite)
+## Next: store the data in Django models
 
-At the moment every lookup re-reads the source files:
-- `pharmvar_parser.data_load()` reads the 49 MB PharmVar JSON.
-- `load_tsv()` reads the ClinPGX TSVs, including the 31 MB `relationships.tsv`.
+The page reads the source files directly: `pharmvar_parser.data_load()` reads the 49 MB PharmVar JSON and `load_tsv()` reads the ClinPGx TSVs, including the 31 MB `relationships.tsv`. Both are cached in memory per process, and the gene-drug relationships are indexed, so searches are fast once the server has started.
 
-The data is also relational. It holds 15 genes, 722 core alleles, 3,044 sub-alleles and 9,155 unique variants, with about 141,000 links between alleles and variants, because many variants are shared. Loading it once into Django models in the existing SQLite database (`db.sqlite3`) turns each search into a few indexed queries. The migrations then document the schema, and Django admin can be used to browse the data.
+The data is relational, though. It holds 15 genes, 831 core alleles, 3,044 alleles in all and 9,155 unique variants, with about 141,000 links between alleles and variants, because many variants are shared. Loading it once into Django models in the existing SQLite database (`db.sqlite3`) would turn each search into a few indexed queries, document the schema in migrations, let Django admin browse the data, and give VariantValidator results a permanent home instead of the cache.
 
 **Proposed schema** (to agree as a team before building):
 
 | Model | Key fields | Notes |
 |---|---|---|
-| `Gene` | `symbol` (unique), `hgnc_id` | e.g. `CYP2C19` |
-| `StarAllele` | `gene` → Gene, `core_allele` (indexed, e.g. `CYP2C19*2`), `allele_name` (unique, e.g. `CYP2C19*2.001`), `pv_id` (unique), `function`, `evidence_level`, `activity_score`, `url`, `raw` (JSONField) | One row per PharmVar sub-allele; search by `core_allele` |
-| `Variant` | `hgvs` (unique), `reference_sequence`, `rs_id`, `impact`; VariantValidator columns (nullable): `hgvs_transcript_variant`, `hgvs_genomic_grch38`, `mane_select`, `validated_at` | Shared between alleles |
+| `Gene` | `symbol` (unique), `hgnc_id` | e.g. `CYP2C19`, `HGNC:2621` |
+| `StarAllele` | `gene` → Gene, `allele_name` (unique, e.g. `CYP2C19*2.001`), `core_allele` (indexed), `pv_id` (unique), `allele_type`, `function`, `evidence_level`, `activity_score`, `hgvs`, `url`, `raw` (JSONField) | One row per PharmVar allele |
+| `Variant` | `hgvs` (unique), `reference_collections`, `rs_id`, `impact`, `gnomad_frequency`, `url`; VariantValidator columns (nullable): `hgvs_genomic_grch38`, `hgvs_transcript_variant`, `transcript_url`, `valid`, `warnings`, `validated_at` | Shared between alleles |
 | `StarAllele.variants` | ManyToMany → Variant | The ~141,000 links |
-| `DrugAnnotation` | `gene` → Gene, `core_allele` (indexed text), `drug`, `level_of_evidence`, `phenotype_category`, `summary`, `raw` | From ClinPGX summary annotations. The allele is stored as text, because not every ClinPGX allele is in PharmVar. |
-| `DrugLabel` | `gene` → Gene, `drug`, `source`, `pgx_level` | Joined to annotations on gene + drug |
-| `Guideline` | `gene` → Gene, `drug`, `source`, `title`, `link` | CPIC/DPWG; joined on gene + drug |
-| `DataImport` | `source` (PharmVar / ClinPGX), `source_version`, `imported_at`, row counts | Shows which data release is loaded |
+| `DrugAnnotation` | `gene` → Gene, `allele_name` (indexed text), `drug`, `level_of_evidence`, `phenotype_category`, `phenotypes`, `annotation_text`, `url`, `raw` | From ClinPGx summary annotations. The allele is text, because not every ClinPGx allele is in PharmVar. |
+| `DrugLabel` | `gene` → Gene, `drug`, `label_id`, `source`, `name`, `pgx_level`, `dosing_info`, `alternate_drug`, `other_guidance` | Joined to annotations on gene and drug |
+| `Guideline` | `gene` → Gene, `drug`, `source`, `title`, `url`, `fetched_at` | CPIC/DPWG from the ClinPGx API; joined on gene and drug |
+| `DataImport` | `source` (PharmVar, ClinPGx), `source_version`, `imported_at`, row counts | Shows which data release is loaded |
 
 Design notes:
-- **Only model what is searched, joined or displayed.** Keep each full source record in a `raw` JSONField (SQLite supports it). A new display field can then be read from `raw` before it earns its own column, which fits the "fields will grow" note above.
-- **The database is generated, not hand-edited.** Fill it with re-runnable management commands (`import_pharmvar`, `import_clinpgx`) that replace data for a source inside one transaction and record a `DataImport` row. `db.sqlite3` is already git-ignored. Docker must run `migrate` and the import commands at build time or on start.
-- **VariantValidator results can be saved on `Variant`.** A command such as `validate_variants --save` would fill those columns, so warm-up is a one-off rather than relying on the 30-day cache. The cache still serves live lookups.
+- **Only model what is searched, joined or displayed.** Keep each full PharmVar and ClinPGx record in a `raw` JSONField, so a new display field can be read from `raw` before it earns its own column.
+- **The database is generated, not hand-edited.** Fill it with re-runnable management commands (`import_pharmvar`, `import_clinpgx`) that replace one source's data inside a transaction and record a `DataImport` row. `db.sqlite3` is git-ignored, so Docker must run `migrate` and the imports at build time or on start.
+- **`find_allele` keeps its shape.** It would query the models instead of the files and return the same record, so the view, template and most tests stay as they are.
 
 ### Steps
 
-1. **Models and import:** add the models above to `pgx_search_app/models.py`, run `makemigrations`, and write the `import_pharmvar` and `import_clinpgx` management commands. Register the models in `admin.py`.
-2. **Real lookup:** change `find_allele` in `services/star_allele_lookup.py` to query the models instead of `DEMO_ALLELES`.
-   - Replace the CYP2C19-only `ALLELE_PATTERN` with one that accepts any gene, e.g. `CYP2D6*4`.
-   - Match on `core_allele`, and decide how to show sub-alleles (`.001`, `.002`).
-   - Use `prefetch_related` for variants and drug data to avoid one query per row.
-   - Remove the fixed `CYP2C19` prefix in the search box.
-3. **Variants:** show the VariantValidator columns saved on `Variant`. Where they are empty, fall back to `get_validated_variants()` (see [VariantValidator service](#variantvalidator-service)). Where that returns `None` (API unavailable or not cached), show the PharmVar HGVS only.
-4. **Drugs:** read `DrugAnnotation`, `DrugLabel` and `Guideline` for the gene and core allele. The ClinPGX modules (`get_clinpgx_data()` and its helpers) become the import code rather than being called on each search.
-5. **Page:** extend `star_allele_search.html` and `style.css` for the new fields: a list of variants and a drugs table with guideline links. Keep the existing six rows.
-6. **Remove demo wording:** the `DEMO DATA` tag, `MOCK RECORD`, the sample-allele buttons, "This demo includes…", the footer note and "Illustrative content only…". Then delete `services/star_allele_demo_data.py`.
-7. **Tests:**
-   - Test the import commands against small PharmVar/ClinPGX fixture files.
-   - Replace the demo data in `tests/test_views.py` and `tests/test_star_allele_lookup.py` with model rows created in the tests (these need `@pytest.mark.django_db`), and mock `get_validated_variants`.
-   - The test that checks each record has the template's fields should list any new required fields.
-8. **Before going live:** run the imports, then fill the VariantValidator columns or warm the cache (see [cache warm-up](#management-command-and-cache-warm-up)), so searches do not wait on the API.
+1. **Models:** add the models above to `pgx_search_app/models.py`, run `makemigrations`, register them in `admin.py`.
+2. **Import:** write `import_pharmvar` and `import_clinpgx`, reusing `pharmvar_parser` and the ClinPGx modules, tested against small fixture files.
+3. **VariantValidator:** a command (e.g. `warm_clinpgx_cache --variants --save`) that stores results on `Variant`, so validation is a one-off rather than relying on the 30-day cache.
+4. **Lookup:** change `find_allele` to read the models, with `select_related`/`prefetch_related` to avoid one query per row. Tests that use the PharmVar and ClinPGx fakes move to model rows (`@pytest.mark.django_db`).
+5. **Before going live:** run the imports and the VariantValidator warm-up.
 
 ## Guide on using the application

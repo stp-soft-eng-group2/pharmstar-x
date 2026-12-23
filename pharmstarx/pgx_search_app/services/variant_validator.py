@@ -14,7 +14,7 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "pharmstarx.settings")
 from django.conf import settings
 from django.core.cache import cache
 from pgx_search_app.services.variant_summary import (
-    DEFAULT_GENOME_BUILD,
+    genome_build_for,
     summarise_variant,
     variant_entries,
 )
@@ -334,12 +334,17 @@ def _clean_hgvs_genomic(hgvs_genomic):
     return hgvs_genomic.strip()
 
 
-def _grch38_variant(hgvs_genomic):
-    return {"description": hgvs_genomic, "genome_build": DEFAULT_GENOME_BUILD}
+def _variant_request(hgvs_genomic):
+    # Send the build that matches the chromosome accession; the response
+    # includes the GRCh38 locus whichever build is sent.
+    return {"description": hgvs_genomic, "genome_build": genome_build_for(hgvs_genomic)}
 
 
 def get_validated_variant(hgvs_genomic):
-    """Validate one HGVS genomic description (e.g. NC_000017.10:g.48275363C>A) on GRCh38.
+    """Validate one HGVS genomic description (e.g. NC_000017.10:g.48275363C>A).
+
+    It is sent with the build of its chromosome accession (genome_build_for),
+    and the flat record gives its GRCh38 locus and MANE Select transcript.
 
     The full response is cached by validate_variants; this returns the flat
     record from summarise_variant. Raises VariantValidatorError when the
@@ -347,7 +352,7 @@ def get_validated_variant(hgvs_genomic):
     """
     hgvs_genomic = _clean_hgvs_genomic(hgvs_genomic)
     try:
-        [response_data] = validate_variants([_grch38_variant(hgvs_genomic)])
+        [response_data] = validate_variants([_variant_request(hgvs_genomic)])
     except requests.RequestException as error:
         status = getattr(getattr(error, "response", None), "status_code", None)
         detail = f", HTTP {status}" if status else ""
@@ -357,8 +362,20 @@ def get_validated_variant(hgvs_genomic):
     return summarise_variant(hgvs_genomic, response_data)
 
 
+def get_cached_validated_variant(hgvs_genomic):
+    """The flat record for a description already validated, or None.
+
+    Never calls the API, so it is safe in a view: use it to show results that
+    a warm-up command or an earlier search has cached.
+    """
+    hgvs_genomic = _clean_hgvs_genomic(hgvs_genomic)
+    key = _variant_cache_key(_normalize_variant(_variant_request(hgvs_genomic)))
+    cached = cache.get(key)
+    return summarise_variant(hgvs_genomic, cached) if cached is not None else None
+
+
 def get_validated_variants(hgvs_genomic_list):
-    """Validate several HGVS genomic descriptions on GRCh38.
+    """Validate several HGVS genomic descriptions (see get_validated_variant).
 
     Returns {hgvs_genomic: record or None}. Duplicates are validated once.
     After the first failure, the remaining descriptions are answered from the
@@ -386,11 +403,7 @@ def get_validated_variants(hgvs_genomic_list):
                     "VariantValidator unavailable at %s: %s", hgvs_genomic, error
                 )
                 api_available = False
-        key = _variant_cache_key(_normalize_variant(_grch38_variant(hgvs_genomic)))
-        cached = cache.get(key)
-        results[hgvs_genomic] = (
-            summarise_variant(hgvs_genomic, cached) if cached is not None else None
-        )
+        results[hgvs_genomic] = get_cached_validated_variant(hgvs_genomic)
     return results
 
 

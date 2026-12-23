@@ -1,0 +1,30 @@
+<details class="level-legend">
+  <summary>What do these levels mean?</summary>
+  <div class="legend-columns">
+    <section aria-labelledby="evidence-legend-heading">
+      <h4 id="evidence-legend-heading">Level of evidence</h4>
+      <p class="legend-intro">{{ evidence_intro }} <a href="{{ evidence_levels_url }}" target="_blank" rel="noopener noreferrer">More on evidence levels</a></p>
+      <dl>
+        {% for item in evidence_legend %}
+          <div>
+            <dt><span class="evidence-badge evidence-{{ item.group|lower }}">{{ item.levels|join:", " }}</span></dt>
+            <dd>{{ item.group }} evidence</dd>
+          </div>
+        {% endfor %}
+      </dl>
+    </section>
+    <section aria-labelledby="pgx-legend-heading">
+      <h4 id="pgx-legend-heading">Drug label PGx level</h4>
+      <p class="legend-intro"><a href="{{ pgx_levels_url }}" target="_blank" rel="noopener noreferrer">More on PGx levels</a></p>
+      <dl>
+        {% for item in pgx_legend %}
+          <div>
+            <dt><span class="label-chip pgx-{{ item.level|slugify }}">{{ item.level }}</span></dt>
+            <dd>{{ item.description }}</dd>
+          </div>
+        {% endfor %}
+      </dl>
+    </section>
+  </div>
+  <p class="legend-source">Definitions from <a href="{{ evidence_levels_url }}" target="_blank" rel="noopener noreferrer">ClinPGx</a>.</p>
+</details>
