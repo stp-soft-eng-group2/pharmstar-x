@@ -13,7 +13,8 @@ PHARMVAR_DATASET_PATH = "data/pharmvar_dataset.json"
 
 @cache
 def get_pharmvar_data():
-    """Load the PharmVar dataset on first use and keep it for the process.
+    """
+    Load the PharmVar dataset on first use and keep it for the process.
 
     Loading takes about a second and 200+ MB, so it is not done at import
     time. Callers must not modify the returned list.
@@ -22,14 +23,13 @@ def get_pharmvar_data():
 
 
 def connect_outputs(allele):
-
-    """Connect PharmVar, ClinPGx, and VariantValidator outputs into final_output.
+    """
+    Connect PharmVar, ClinPGx, and VariantValidator outputs into final_output.
 
     An allele not found in PharmVar returns every section as "Un_available"
     without calling ClinPGx or VariantValidator. In "validated_variants", a
     variant VariantValidator could not check maps to None.
     """
-
     final_output = {}
 
     allele_data = pv.search_star(get_pharmvar_data(), allele)
@@ -56,7 +56,7 @@ def connect_outputs(allele):
         "references",
     )
 
-    final_output["Allele Metadata"] = filter[0:5] 
+    final_output["Allele Metadata"] = filter[0:5]
 
     final_output["Variants"] = pv.variant_filtered(filter)
 

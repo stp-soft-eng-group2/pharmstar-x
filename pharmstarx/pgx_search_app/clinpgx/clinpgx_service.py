@@ -1,11 +1,12 @@
 """
-This modules extracts the summaries of pharmacogenomic annotations from ClinPGX database.
+Extract the summaries of pharmacogenomic annotations from ClinPGX database.
+
 It uses input from PharmVar output and link different ClinPGX resources
 - Drug-Variant-Chemical relationship
 - Drug Label Annotation
-- Summary Annotation 
+- Summary Annotation
 - Drug Guidelines
-link relevant information into a single JSON output
+link relevant information into a single JSON output.
 
 Input:
 - Star Allele from PharmVar dataset output
@@ -22,7 +23,6 @@ A summary annotation for input variant and drug associated information such as:
         - Summary of annotation
         - Guideline Link for CPIC and DPWG(pdf file link)
 
-flow of functions
 """
 
 from .gene_drug_relationship import get_relationship
@@ -35,18 +35,19 @@ import requests
 
 logger = logging.getLogger(__name__)
 
+
 def get_clinpgx_data(star_allele, include_guidelines=True):
     """
-    This functin runs all the individual clinpgx modules as 'an API request response'
+    Run all the individual clinpgx modules as 'an API request response'
     and collates the relevant information for one star allele
-    into json formatted file
+    into json formatted file.
 
     With include_guidelines=False the relationships file and the guideline
     API are skipped, which makes the call much faster; "guidelines" is then
     None (not checked) rather than [] (none found).
     """
     logger.info("Creating ClinPGX dictionary..")
-    #creates the dictionary output format
+    # creates the dictionary output format
     output = {
         "star_allele": star_allele,
         "variant_summary": [],
@@ -73,43 +74,38 @@ def get_clinpgx_data(star_allele, include_guidelines=True):
             # so "no guidelines" and "could not check" can be told apart.
             "guidelines_unavailable": False,
         }
-        #combine variant summary and extract drug and gene record
+        # combine variant summary and extract drug and gene record
         output["variant_summary"].append(clean_summary)
 
         gene_name = record["Gene"]
         drug_name = record["Drug(s)"]
 
-        drug_label_record = get_drug_label_information(
-                drug_name,
-                gene_name
-            )
-        #combines drug label record using durg and gene record from variant summary
+        drug_label_record = get_drug_label_information(drug_name, gene_name)
+        # combines drug label record using durg and gene record from variant summary
         for record in drug_label_record:
             logger.info("Obtaining drug label info...")
-            clean_summary["drug_labels"].append({
-                "source": record["Source"],
-                "PGX Level": record["Testing Level"],
-                "label_id": record.get("Drug Label ID", ""),
-                "name": record.get("Name", ""),
-                "dosing_info": bool(record.get("Has Dosing Info")),
-                "alternate_drug": bool(record.get("Has Alternate Drug")),
-                "other_guidance": bool(record.get("Has Other Prescribing Guidance")),
-            })
+            clean_summary["drug_labels"].append(
+                {
+                    "source": record["Source"],
+                    "PGX Level": record["Testing Level"],
+                    "label_id": record.get("Drug Label ID", ""),
+                    "name": record.get("Name", ""),
+                    "dosing_info": bool(record.get("Has Dosing Info")),
+                    "alternate_drug": bool(record.get("Has Alternate Drug")),
+                    "other_guidance": bool(record.get("Has Other Prescribing Guidance")),
+                }
+            )
         if not include_guidelines:
             continue
 
-        #combine guidelines through relationship records
-        relationships = get_relationship(
-            drug_name,
-            gene_name
-        )
+        # combine guidelines through relationship records
+        relationships = get_relationship(drug_name, gene_name)
 
         for relationship in relationships:
             try:
                 guidelines_record = get_guidelines(
-                        relationship["Chemical_id"],
-                        relationship["Gene_id"]
-                    )
+                    relationship["Chemical_id"], relationship["Gene_id"]
+                )
             except requests.RequestException:
                 # get_guidelines has already logged the error; carry on with
                 # the other drugs rather than failing the whole search.
@@ -118,14 +114,17 @@ def get_clinpgx_data(star_allele, include_guidelines=True):
 
             for record in guidelines_record:
                 logger.info("Obtaining guideline info...")
-                clean_summary["guidelines"].append({
-                    "source": record["source"],
-                    "title": record["guideline_title"],
-                    "literature_link": record["literature_file"]
-                })
-    
-    logger.info("Successfully created ClinPGX dictionary for star allele %s", star_allele,)
+                clean_summary["guidelines"].append(
+                    {
+                        "source": record["source"],
+                        "title": record["guideline_title"],
+                        "literature_link": record["literature_file"],
+                    }
+                )
+
+    logger.info(
+        "Successfully created ClinPGX dictionary for star allele %s",
+        star_allele,
+    )
 
     return output
-
-

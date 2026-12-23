@@ -1,4 +1,5 @@
-"""Fill the cache with ClinPGx guidelines so searches do not wait on the API.
+"""
+Fill the cache with ClinPGx guidelines so searches do not wait on the API.
 
 Examples:
     python manage.py warm_clinpgx_cache # the sample alleles
@@ -12,6 +13,7 @@ so alleles that share drugs get faster as the run goes on.
 With --variants, each allele's defining variants are also validated with
 VariantValidator, which the search page only reads from the cache. An
 uncached variant takes about 30 seconds.
+
 """
 
 import time
@@ -26,9 +28,12 @@ from pgx_search_app.services.variant_validator import get_validated_variants
 
 
 class Command(BaseCommand):
+    """Warm guideline cache command for ClinPGX data."""
+
     help = "Fetch ClinPGx data for star alleles so their guidelines are cached."
 
     def add_arguments(self, parser):
+        """Adds argument into parser."""
         parser.add_argument(
             "alleles",
             nargs="*",
@@ -73,6 +78,7 @@ class Command(BaseCommand):
         return True
 
     def handle(self, *args, **options):
+        """Handle variant info into output."""
         if options["all_core"]:
             alleles = [
                 allele["alleleName"]
@@ -109,4 +115,6 @@ class Command(BaseCommand):
             failed += not ok
 
         summary = f"Warmed {len(alleles) - failed} of {len(alleles)} alleles."
-        self.stdout.write(self.style.SUCCESS(summary) if not failed else self.style.WARNING(summary))
+        self.stdout.write(
+            self.style.SUCCESS(summary) if not failed else self.style.WARNING(summary)
+        )

@@ -15,18 +15,14 @@ class VariantValidatorServiceTests(SimpleTestCase):
     def tearDown(self):
         cache.clear()
 
-    @override_settings(
-        VARIANT_VALIDATOR_CACHE_TTL=86400, VARIANT_VALIDATOR_MISSING_CACHE_TTL=60
-    )
+    @override_settings(VARIANT_VALIDATOR_CACHE_TTL=86400, VARIANT_VALIDATOR_MISSING_CACHE_TTL=60)
     @patch.object(
         validator,
         "_get_auth_state",
         return_value={"id_token": "id", "session_cookie": "cookie"},
     )
     @patch.object(validator, "call_algorithm_api")
-    def test_caches_each_result_independently_and_forces_mane_select(
-        self, call_api, _auth
-    ):
+    def test_caches_each_result_independently_and_forces_mane_select(self, call_api, _auth):
         call_api.side_effect = [
             {
                 "flag": "gene_variant",

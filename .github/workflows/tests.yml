@@ -34,19 +34,12 @@ jobs:
       - name: Install project
         run: python -m pip install --upgrade pip && python -m pip install -e .
 
-      - name: Run ruff lint check
-        run: ruff check . --config pharmstarx/pyproject.toml
-
-      - name: Ruff format
-        run: ruff format . --config pharmstarx/pyproject.toml
-
-      - name: Commit Ruff fixes
+      - name: Install and Run ruff lint and format check
         run: |
-          git config --global user.name "github-actions"
-          git config --global user.email "github-actions@github.com"
-          git add .
-          git commit -m "Ruff auto-fix" || echo "No changes to commit"
-      
+          pip install ruff
+          ruff check . --config pharmstarx/pyproject.toml
+          run: ruff format --check . --config pharmstarx/pyproject.toml
+
       - name: Run tests and coverage
         run: python -m pytest
 

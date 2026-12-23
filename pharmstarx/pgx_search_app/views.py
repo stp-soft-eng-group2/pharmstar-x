@@ -4,6 +4,7 @@ from pgx_search_app.services.star_allele_lookup import find_allele, sample_allel
 
 
 def star_allele_search(request):
+    """Connect the app function to the web UI for display star allele search."""
     query = ""
     result = None
     searched = request.method == "POST"

@@ -23,9 +23,7 @@ def test_project_uses_persistent_diskcache():
 
 @patch.object(validator, "_get_auth_state", return_value={"id_token": "id"})
 @patch.object(validator, "call_algorithm_api")
-def test_result_cached_by_one_process_is_reused_by_the_next(
-    call_api, _auth, settings, tmp_path
-):
+def test_result_cached_by_one_process_is_reused_by_the_next(call_api, _auth, settings, tmp_path):
     call_api.return_value = {
         "flag": "gene_variant",
         "NM_000088.4:c.589G>T": {"submitted_variant": "NC_000017.10:g.48275363C>A"},

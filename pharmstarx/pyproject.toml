@@ -32,6 +32,10 @@ addopts = "--cov=pgx_search_app --cov-branch --cov-report=term-missing --cov-rep
 # Maximum line length, following modern PEP-8
 line-length = 99
 
+[tool.ruff.format]
+quote-style = "double"
+line-ending = "auto"
+
 [tool.ruff.lint]
 # prompt "line-too-long" rule
 select = ["D", "E", "W", "F", "N"]

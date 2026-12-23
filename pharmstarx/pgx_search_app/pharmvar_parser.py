@@ -30,11 +30,10 @@ class RecordNotFoundError(Exception):
 
 def data_load(path_to_dataset):
     """
-This function loads the Pharmvar json database into memory
+    Load the Pharmvar json database into memory.
 
-Outputs the data structure as the variable data
+    Outputs the data structure as the variable data
     """
-    
     # defaults the path to start from the script's directory
     file_path = Path(__file__).parent.joinpath(path_to_dataset)
     logger.info("Loading PharmVar dataset from %s", file_path)
@@ -63,23 +62,22 @@ Outputs the data structure as the variable data
 
 
 def search_star(data, inp):
-
     """
-This function searches the Pharmvar local json database and collates information.
-If the allele is not in the local database, the Pharmvar API can be searched
-instead (see search_pharmvar_api; off by default).
+    Search the Pharmvar local json database and collates information.
+    If the allele is not in the local database, the Pharmvar API can be searched
+    instead (see search_pharmvar_api; off by default).
 
-Input parameter "data" is the loaded Pharmvar output of the data_load() function
+    Input parameter "data" is the loaded Pharmvar output of the data_load() function
 
-Input parameter "inp" is the star allele being searched for.
+    Input parameter "inp" is the star allele being searched for.
 
-The output is the allele found as a result of the search
+    The output is the allele found as a result of the search
     """
-    n = 0 # sets the counter to 0
-    
+    n = 0  # sets the counter to 0
+
     # if the user inputs a a string, its made uppercase
     # otherwise it is made into a string and then made uppercase
-    if type(inp) == str:
+    if type(inp) is str:
         inp = inp.upper()
     else:
         inp = str(inp).upper()
@@ -88,7 +86,7 @@ The output is the allele found as a result of the search
 
     # iterates through the allele array to search alleles seperately as an object
     for object in data:
-        # searches if the value corresponding to the alleleName key is equivilent to the input
+        # searches if the value corresponding to the alleleName key is equivalent to the input
         if object["alleleName"] == inp:
             # retrieves what was found and saves it to the variable user_dataset
             user_dataset = object
@@ -98,13 +96,14 @@ The output is the allele found as a result of the search
         else:
             # if the alleleName is not the same as the input, adds 1 to the counter
             n += 1
-            continue # continues the loop to the next allele in the array.
-    # if n and the length of the allele array are equal, the input was not found in the array 
+            continue  # continues the loop to the next allele in the array.
+    # if n and the length of the allele array are equal, the input was not found in the array
     if n == len(data):
         logger.warning("Allele '%s' not found in local dataset", inp)
         user_dataset = search_pharmvar_api(inp, data)
 
     return user_dataset
+
 
 def pharmvar_api_enabled():
     """True when the PharmVar API fallback is switched on and has an API key."""
@@ -118,17 +117,17 @@ def pharmvar_api_down():
 
 def fetch_new_pharmvar_alleles(local_data=()):
     """
-Downloads every allele from the Pharmvar API and keeps those missing from the
-local dataset, as {alleleName: allele}.
+    Download every allele from the Pharmvar API and keeps those missing from the
+    local dataset, as {alleleName: allele}.
 
-The download is large and slow, so the result is cached for
-settings.PHARMVAR_API_CACHE_TTL (a day by default): only the first search for
-a missing allele waits on Pharmvar. After a failed request nothing is fetched
-for settings.PHARMVAR_API_RETRY_AFTER seconds.
+    The download is large and slow, so the result is cached for
+    settings.PHARMVAR_API_CACHE_TTL (a day by default): only the first search for
+    a missing allele waits on Pharmvar. After a failed request nothing is fetched
+    for settings.PHARMVAR_API_RETRY_AFTER seconds.
 
-Input parameter "local_data" is the loaded local dataset.
+    Input parameter "local_data" is the loaded local dataset.
 
-The output is the dict, or None if the API failed now or recently.
+    The output is the dict, or None if the API failed now or recently.
     """
     new_alleles = cache.get(PHARMVAR_API_CACHE_KEY)
     if new_alleles is not None:
@@ -157,9 +156,7 @@ The output is the dict, or None if the API failed now or recently.
 
     local_names = {allele["alleleName"] for allele in local_data}
     new_alleles = {
-        allele["alleleName"]: allele
-        for allele in data
-        if allele["alleleName"] not in local_names
+        allele["alleleName"]: allele for allele in data if allele["alleleName"] not in local_names
     }
     logger.info("PharmVar API has %d alleles not in the local dataset", len(new_alleles))
     cache.set(PHARMVAR_API_CACHE_KEY, new_alleles, timeout=settings.PHARMVAR_API_CACHE_TTL)
@@ -168,19 +165,19 @@ The output is the dict, or None if the API failed now or recently.
 
 def search_pharmvar_api(inp, local_data=()):
     """
-Searches the Pharmvar API for an allele that is not in the local dataset.
+    Search the Pharmvar API for an allele that is not in the local dataset.
 
-Only runs when settings.PHARMVAR_API_FALLBACK is true and PHARM_VAR_API_KEY is
-set. Uses fetch_new_pharmvar_alleles, so the download is cached and any
-request error is logged rather than raised: a search never fails because
-Pharmvar is slow or down.
+    Only runs when settings.PHARMVAR_API_FALLBACK is true and PHARM_VAR_API_KEY is
+    set. Uses fetch_new_pharmvar_alleles, so the download is cached and any
+    request error is logged rather than raised: a search never fails because
+    Pharmvar is slow or down.
 
-Input parameter "inp" is the uppercased star allele being searched for.
+    Input parameter "inp" is the uppercased star allele being searched for.
 
-Input parameter "local_data" is the loaded local dataset.
+    Input parameter "local_data" is the loaded local dataset.
 
-The output is the allele record, or "Un_available" if it is not found or the
-API cannot be used.
+    The output is the allele record, or "Un_available" if it is not found or the
+    API cannot be used.
     """
     if not settings.PHARMVAR_API_FALLBACK:
         logger.info("PharmVar API fallback is off; '%s' is unavailable", inp)
@@ -201,44 +198,43 @@ API cannot be used.
     logger.warning("No record found for allele '%s' in local dataset or PharmVar API", inp)
     return "Un_available"
 
+
 def filter(dataset, *keys):
-
     """
-This function filters allele data to the data the user is interested in
-including alleleName, geneSymbol, pvId, function, hgvs, variants,
-url, and references.
+    Filter allele data to the data the user is interested in
+    including alleleName, geneSymbol, pvId, function, hgvs, variants,
+    url, and references.
 
-The input parameters are user_dataset, *keys:
+    The input parameters are user_dataset, *keys:
 
-dataset = The primary use is to provide this function with the
-allele retrieved from the Pharmvar json dataset. However, the function is dynamic
-and can work with any object from a json structured dataset.
+    dataset = The primary use is to provide this function with the
+    allele retrieved from the Pharmvar json dataset. However, the function is dynamic
+    and can work with any object from a json structured dataset.
 
-*keys = a comma seperated list of the keys from a json object that the user is
-interested in.
+    *keys = a comma seperated list of the keys from a json object that the user is
+    interested in.
 
-The output is a filtered version of the allele information set in the form of a 
-list of seperate dictionaries, each representing a field of interest
+    The output is a filtered version of the allele information set in the form of a
+    list of seperate dictionaries, each representing a field of interest
     """
-
     if dataset == "Un_available":
         logger.warning("Dataset is unavailable; skipping filter")
         filtered_data = "Un_available"
     else:
-
         # An empty list to input dictionary fields that the user is interested in
         filtered_data = []
 
         # iterates through each outer key in the allele information set
         for dataset_key in keys:
-
             # appends the information the user is interested in onto the filtered dictionary array
             filtered_data.append({dataset_key: dataset[dataset_key]})
         logger.info("Filtered dataset with keys: %s", ", ".join(keys))
-        
+
     return filtered_data
 
+
 def variant_filtered(filtered_data):
+    """Collate filtered data of variant."""
 
     def var_help(key, dict_list, value):
         for each in dict_list:
@@ -246,7 +242,7 @@ def variant_filtered(filtered_data):
                 return True
             else:
                 continue
-        
+
         return False
 
     if filtered_data == "Un_available":
@@ -255,20 +251,22 @@ def variant_filtered(filtered_data):
         return interesting_var_info
 
     else:
-
         raw_variants_list = filtered_data[5]["variants"]
-        
+
         selected_variants_list = []
         temp_var = []
         worst_var = []
 
         for var_obj in raw_variants_list:
-            if var_help("variantId", selected_variants_list, var_obj["variantId"]) == False:
-                if "GRCh37" in var_obj["referenceCollections"] or "GRCh38" in var_obj["referenceCollections"]:
+            if not var_help("variantId", selected_variants_list, var_obj["variantId"]):
+                if (
+                    "GRCh37" in var_obj["referenceCollections"]
+                    or "GRCh38" in var_obj["referenceCollections"]
+                ):
                     selected_variants_list.append(var_obj)
                 elif var_help("variantId", temp_var, var_obj["variantId"]):
                     continue
-                elif "NC" in var_obj['hgvs'] or var_obj['position']:
+                elif "NC" in var_obj["hgvs"] or var_obj["position"]:
                     temp_var.append(var_obj)
                 elif var_help("variantId", worst_var, var_obj["variantId"]):
                     continue
@@ -278,7 +276,9 @@ def variant_filtered(filtered_data):
                 continue
 
         for var in worst_var:
-            if var_help("variantId", selected_variants_list, var["variantId"]) or var_help("variantId", temp_var, var["variantId"]):
+            if var_help("variantId", selected_variants_list, var["variantId"]) or var_help(
+                "variantId", temp_var, var["variantId"]
+            ):
                 continue
             else:
                 selected_variants_list.append(var)
@@ -293,8 +293,14 @@ def variant_filtered(filtered_data):
         for var in selected_variants_list:
             variant = {}
             for var_data in [
-                'hgvs', 'variantId', 'rsId', 'position', 'impact',
-                'variantFrequency', 'referenceCollections', 'url'
+                "hgvs",
+                "variantId",
+                "rsId",
+                "position",
+                "impact",
+                "variantFrequency",
+                "referenceCollections",
+                "url",
             ]:
                 variant[var_data] = var[var_data]
 
@@ -302,17 +308,17 @@ def variant_filtered(filtered_data):
 
         return interesting_var_info
 
+
 def validator_connector(interesting_var_info):
-    
+    """Add info of star allele from VV."""
     if interesting_var_info == "Un-available":
         logger.warning("Variant info is unavailable; validator_connector returning Un-available")
         return interesting_var_info
     else:
-
         validator_search_vars = []
-        
+
         for var in interesting_var_info:
-            if "NC" in var['hgvs']:
+            if "NC" in var["hgvs"]:
                 validator_search_vars.append(var["hgvs"])
             elif "NC" in var["position"]:
                 validator_search_vars.append(var["position"])

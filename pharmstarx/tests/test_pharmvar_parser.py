@@ -134,7 +134,9 @@ def test_search_star_finds_allele_in_project_dataset(dataset):
 def test_search_star_returns_unavailable_for_no_match(pharmvar_api):
     calls, _ = pharmvar_api
 
-    assert pharmvar_parser.search_star([{"alleleName": "CYP2C19*2"}], "CYP2C19*99") == "Un_available"
+    assert (
+        pharmvar_parser.search_star([{"alleleName": "CYP2C19*2"}], "CYP2C19*99") == "Un_available"
+    )
     assert pharmvar_parser.search_star([], "CYP2C19*99") == "Un_available"
     # The second search uses the cached download.
     assert len(calls) == 1
@@ -197,11 +199,13 @@ def test_api_fallback_errors_return_unavailable(pharmvar_api, error):
 def test_api_download_is_cached_and_keeps_only_new_alleles(pharmvar_api):
     calls, api_alleles = pharmvar_api
     local = [{"alleleName": "CYP2C19*2"}]
-    api_alleles.extend([
-        {"alleleName": "CYP2C19*2"},
-        {"alleleName": "CYP2C19*98"},
-        {"alleleName": "CYP2C19*99"},
-    ])
+    api_alleles.extend(
+        [
+            {"alleleName": "CYP2C19*2"},
+            {"alleleName": "CYP2C19*98"},
+            {"alleleName": "CYP2C19*99"},
+        ]
+    )
 
     assert pharmvar_parser.search_star(local, "CYP2C19*98") == {"alleleName": "CYP2C19*98"}
     assert pharmvar_parser.search_star(local, "CYP2C19*99") == {"alleleName": "CYP2C19*99"}
@@ -305,7 +309,7 @@ def test_variant_filtered_dedupes_and_orders_by_reference_quality():
 
     variants = pharmvar_parser.variant_filtered(filtered)
 
-    # GRCh37/38 first, then variants with no NC_ reference, then those with an NC_ position.
+    # GRCh37/38 first, then variants with no NC_ ref, then with an NC_ position.
     assert [variant["variantId"] for variant in variants] == [1, 3, 2]
     assert variants[0]["hgvs"] == "NC_000010.11:g.1A>G"
     assert "extra" not in variants[0]

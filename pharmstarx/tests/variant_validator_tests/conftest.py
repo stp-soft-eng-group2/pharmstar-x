@@ -23,9 +23,7 @@ def expected_col1a1():
         "hgvs_genomic_grch38": "NC_000017.11:g.50198002C>A",
         "hgnc_id": "HGNC:2197",
         "mane_select": True,
-        "transcript_description": (
-            "Homo sapiens collagen type I alpha 1 chain (COL1A1), mRNA"
-        ),
+        "transcript_description": ("Homo sapiens collagen type I alpha 1 chain (COL1A1), mRNA"),
         "transcript_url": "https://www.ncbi.nlm.nih.gov/nuccore/NM_000088.4",
         "protein_url": "https://www.ncbi.nlm.nih.gov/nuccore/NP_000079.2",
         "flag": "gene_variant",

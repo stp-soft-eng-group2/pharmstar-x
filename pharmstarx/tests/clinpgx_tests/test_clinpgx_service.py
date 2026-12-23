@@ -6,61 +6,86 @@ from pgx_search_app.clinpgx.clinpgx_service import get_clinpgx_data
 
 
 def test_clinpgx_happy_path(monkeypatch):
-    summaries = [{
-        "Gene": "CYP2C19",
-        "Drug(s)": "clopidogrel",
-        "Level of Evidence": "1A",
-        "Phenotype Category": "Toxicity",
-        "Allele Matches": [{"Genotype/Allele": "*2"}],
-    }]
+    summaries = [
+        {
+            "Gene": "CYP2C19",
+            "Drug(s)": "clopidogrel",
+            "Level of Evidence": "1A",
+            "Phenotype Category": "Toxicity",
+            "Allele Matches": [{"Genotype/Allele": "*2"}],
+        }
+    ]
     monkeypatch.setattr(clinpgx_service, "search_summary_annotations", lambda _: summaries)
-    monkeypatch.setattr(clinpgx_service, "get_drug_label_information", lambda *_: [{
-        "Source": "FDA",
-        "Testing Level": "Actionable PGX",
-    }])
-    monkeypatch.setattr(clinpgx_service, "get_relationship", lambda *_: [{
-        "Chemical_id": "PA450704",
-        "Gene_id": "PA124",
-    }])
-    monkeypatch.setattr(clinpgx_service, "get_guidelines", lambda *_: [{
-        "source": "cpic",
-        "guideline_title": "Clopidogrel and CYP2C19",
-        "literature_file": "https://example.test/guideline.pdf",
-    }])
+    monkeypatch.setattr(
+        clinpgx_service,
+        "get_drug_label_information",
+        lambda *_: [
+            {
+                "Source": "FDA",
+                "Testing Level": "Actionable PGX",
+            }
+        ],
+    )
+    monkeypatch.setattr(
+        clinpgx_service,
+        "get_relationship",
+        lambda *_: [
+            {
+                "Chemical_id": "PA450704",
+                "Gene_id": "PA124",
+            }
+        ],
+    )
+    monkeypatch.setattr(
+        clinpgx_service,
+        "get_guidelines",
+        lambda *_: [
+            {
+                "source": "cpic",
+                "guideline_title": "Clopidogrel and CYP2C19",
+                "literature_file": "https://example.test/guideline.pdf",
+            }
+        ],
+    )
 
     result = get_clinpgx_data("CYP2C19*2")
 
     assert result["star_allele"] == "CYP2C19*2"
-    assert result["variant_summary"] == [{
-        "drug": "clopidogrel",
-        "level_of_evidence": "1A",
-        "phenotype_category": "Toxicity",
-        "phenotypes": "",
-        "url": "",
-        "summary_annotation": [{"Genotype/Allele": "*2"}],
-        "drug_labels": [{
-            "source": "FDA",
-            "PGX Level": "Actionable PGX",
-            "label_id": "",
-            "name": "",
-            "dosing_info": False,
-            "alternate_drug": False,
-            "other_guidance": False,
-        }],
-        "guidelines": [{
-            "source": "cpic",
-            "title": "Clopidogrel and CYP2C19",
-            "literature_link": "https://example.test/guideline.pdf",
-        }],
-        "guidelines_unavailable": False,
-    }]
+    assert result["variant_summary"] == [
+        {
+            "drug": "clopidogrel",
+            "level_of_evidence": "1A",
+            "phenotype_category": "Toxicity",
+            "phenotypes": "",
+            "url": "",
+            "summary_annotation": [{"Genotype/Allele": "*2"}],
+            "drug_labels": [
+                {
+                    "source": "FDA",
+                    "PGX Level": "Actionable PGX",
+                    "label_id": "",
+                    "name": "",
+                    "dosing_info": False,
+                    "alternate_drug": False,
+                    "other_guidance": False,
+                }
+            ],
+            "guidelines": [
+                {
+                    "source": "cpic",
+                    "title": "Clopidogrel and CYP2C19",
+                    "literature_link": "https://example.test/guideline.pdf",
+                }
+            ],
+            "guidelines_unavailable": False,
+        }
+    ]
 
 
 def test_empty_input():
-    
+
     with pytest.raises(ValueError):
         get_clinpgx_data("")
-
 
 
 def test_invalid_input():
@@ -109,18 +134,26 @@ def test_guideline_api_failure_does_not_fail_search(monkeypatch):
     def guidelines(chemical_id, gene_id):
         if chemical_id == "clopidogrel":
             raise requests.Timeout("request timed out")
-        return [{
-            "source": "cpic",
-            "guideline_title": "Citalopram and CYP2C19",
-            "literature_file": None,
-        }]
+        return [
+            {
+                "source": "cpic",
+                "guideline_title": "Citalopram and CYP2C19",
+                "literature_file": None,
+            }
+        ]
 
     monkeypatch.setattr(clinpgx_service, "search_summary_annotations", lambda _: records)
     monkeypatch.setattr(clinpgx_service, "get_drug_label_information", lambda *_: [])
-    monkeypatch.setattr(clinpgx_service, "get_relationship", lambda drug, gene: [{
-        "Chemical_id": drug,
-        "Gene_id": "PA124",
-    }])
+    monkeypatch.setattr(
+        clinpgx_service,
+        "get_relationship",
+        lambda drug, gene: [
+            {
+                "Chemical_id": drug,
+                "Gene_id": "PA124",
+            }
+        ],
+    )
     monkeypatch.setattr(clinpgx_service, "get_guidelines", guidelines)
 
     clopidogrel, citalopram = get_clinpgx_data("CYP2C19*2")["variant_summary"]
@@ -166,15 +199,21 @@ def test_drug_label_details_are_kept(monkeypatch):
         "Allele Matches": [],
     }
     monkeypatch.setattr(clinpgx_service, "search_summary_annotations", lambda _: [record])
-    monkeypatch.setattr(clinpgx_service, "get_drug_label_information", lambda *_: [{
-        "Drug Label ID": "PA166104948",
-        "Name": "Annotation of FDA Label for clopidogrel and CYP2C19",
-        "Source": "FDA",
-        "Testing Level": "Actionable PGx",
-        "Has Dosing Info": "",
-        "Has Alternate Drug": "Alternate Drug",
-        "Has Other Prescribing Guidance": "",
-    }])
+    monkeypatch.setattr(
+        clinpgx_service,
+        "get_drug_label_information",
+        lambda *_: [
+            {
+                "Drug Label ID": "PA166104948",
+                "Name": "Annotation of FDA Label for clopidogrel and CYP2C19",
+                "Source": "FDA",
+                "Testing Level": "Actionable PGx",
+                "Has Dosing Info": "",
+                "Has Alternate Drug": "Alternate Drug",
+                "Has Other Prescribing Guidance": "",
+            }
+        ],
+    )
     monkeypatch.setattr(clinpgx_service, "get_relationship", lambda *_: [])
 
     label = get_clinpgx_data("CYP2C19*2")["variant_summary"][0]["drug_labels"][0]
@@ -182,5 +221,7 @@ def test_drug_label_details_are_kept(monkeypatch):
     assert label["label_id"] == "PA166104948"
     assert label["name"] == "Annotation of FDA Label for clopidogrel and CYP2C19"
     assert (label["dosing_info"], label["alternate_drug"], label["other_guidance"]) == (
-        False, True, False,
+        False,
+        True,
+        False,
     )
