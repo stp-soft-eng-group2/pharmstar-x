@@ -1,12 +1,23 @@
 import json
 from pathlib import Path
 import requests
-from dotenv import load_dotenv
-import os
+from django.conf import settings
+from django.core.cache import cache
 
 import logging
 
 logger = logging.getLogger(__name__)
+
+PHARMVAR_ALLELES_API_URL = (
+    "https://www.pharmvar.org/api-service/alleles?exclude-sub-alleles=false"
+    "&include-reference-variants=false&include-retired-alleles=true"
+    "&include-retired-reference-sequences=true"
+)
+
+# The API download, keeping only alleles missing from the local dataset.
+PHARMVAR_API_CACHE_KEY = "pharmvar:api:new_alleles"
+# Set for a few minutes after the API fails, so searches do not each wait on it.
+PHARMVAR_API_DOWN_KEY = "pharmvar:api:down"
 
 
 class EmptyDatasetError(Exception):
@@ -55,7 +66,8 @@ def search_star(data, inp):
 
     """
 This function searches the Pharmvar local json database and collates information.
-If the user cannot find their data in the local database, Pharmvar API is called.
+If the allele is not in the local database, the Pharmvar API can be searched
+instead (see search_pharmvar_api; off by default).
 
 Input parameter "data" is the loaded Pharmvar output of the data_load() function
 
@@ -89,42 +101,105 @@ The output is the allele found as a result of the search
             continue # continues the loop to the next allele in the array.
     # if n and the length of the allele array are equal, the input was not found in the array 
     if n == len(data):
-        logger.warning("Allele '%s' not found in local dataset; calling PharmVar API", inp)
-
-        load_dotenv()
-
-        api_key = os.environ.get("PHARM_VAR_API_KEY")
-        if not api_key:
-            logger.warning("PHARM_VAR_API_KEY environment variable is not set")
-
-        headers = {"Api-Key": api_key}
-
-        try:
-            response = requests.get(
-                "https://www.pharmvar.org/api-service/alleles?exclude-sub-alleles=false&include-reference-variants=false&include-retired-alleles=true&include-retired-reference-sequences=true",
-                headers=headers
-            )
-            response.raise_for_status()
-            data = response.json()
-        except requests.RequestException:
-            logger.error("Error fetching alleles from PharmVar API for '%s'", inp, exc_info=True)
-            raise
-
-        n = 0
-
-        for object in data:
-            if object["alleleName"] == inp:
-                user_dataset = object
-                logger.info("Found allele '%s' from PharmVar API", inp)
-                break
-            else:
-                n += 1
-
-        if n == len(data):
-            logger.warning("No record found for allele '%s' in local dataset or PharmVar API", inp)
-            user_dataset = "Un_available" # tells the user their input is unavailable
+        logger.warning("Allele '%s' not found in local dataset", inp)
+        user_dataset = search_pharmvar_api(inp, data)
 
     return user_dataset
+
+def pharmvar_api_enabled():
+    """True when the PharmVar API fallback is switched on and has an API key."""
+    return bool(settings.PHARMVAR_API_FALLBACK and settings.PHARMVAR_API_KEY)
+
+
+def pharmvar_api_down():
+    """True for a few minutes after a PharmVar API request failed."""
+    return bool(cache.get(PHARMVAR_API_DOWN_KEY))
+
+
+def fetch_new_pharmvar_alleles(local_data=()):
+    """
+Downloads every allele from the Pharmvar API and keeps those missing from the
+local dataset, as {alleleName: allele}.
+
+The download is large and slow, so the result is cached for
+settings.PHARMVAR_API_CACHE_TTL (a day by default): only the first search for
+a missing allele waits on Pharmvar. After a failed request nothing is fetched
+for settings.PHARMVAR_API_RETRY_AFTER seconds.
+
+Input parameter "local_data" is the loaded local dataset.
+
+The output is the dict, or None if the API failed now or recently.
+    """
+    new_alleles = cache.get(PHARMVAR_API_CACHE_KEY)
+    if new_alleles is not None:
+        return new_alleles
+    if pharmvar_api_down():
+        logger.info("PharmVar API failed recently; not trying again yet")
+        return None
+
+    logger.info("Downloading alleles from PharmVar API")
+    try:
+        response = requests.get(
+            PHARMVAR_ALLELES_API_URL,
+            headers={"Api-Key": settings.PHARMVAR_API_KEY},
+            timeout=(
+                settings.PHARMVAR_API_CONNECT_TIMEOUT,
+                settings.PHARMVAR_API_READ_TIMEOUT,
+            ),
+        )
+        response.raise_for_status()
+        data = response.json()
+    except (requests.RequestException, ValueError):
+        # ValueError covers a response body that is not valid JSON.
+        logger.error("Error fetching alleles from PharmVar API", exc_info=True)
+        cache.set(PHARMVAR_API_DOWN_KEY, True, timeout=settings.PHARMVAR_API_RETRY_AFTER)
+        return None
+
+    local_names = {allele["alleleName"] for allele in local_data}
+    new_alleles = {
+        allele["alleleName"]: allele
+        for allele in data
+        if allele["alleleName"] not in local_names
+    }
+    logger.info("PharmVar API has %d alleles not in the local dataset", len(new_alleles))
+    cache.set(PHARMVAR_API_CACHE_KEY, new_alleles, timeout=settings.PHARMVAR_API_CACHE_TTL)
+    return new_alleles
+
+
+def search_pharmvar_api(inp, local_data=()):
+    """
+Searches the Pharmvar API for an allele that is not in the local dataset.
+
+Only runs when settings.PHARMVAR_API_FALLBACK is true and PHARM_VAR_API_KEY is
+set. Uses fetch_new_pharmvar_alleles, so the download is cached and any
+request error is logged rather than raised: a search never fails because
+Pharmvar is slow or down.
+
+Input parameter "inp" is the uppercased star allele being searched for.
+
+Input parameter "local_data" is the loaded local dataset.
+
+The output is the allele record, or "Un_available" if it is not found or the
+API cannot be used.
+    """
+    if not settings.PHARMVAR_API_FALLBACK:
+        logger.info("PharmVar API fallback is off; '%s' is unavailable", inp)
+        return "Un_available"
+
+    if not settings.PHARMVAR_API_KEY:
+        logger.warning("PHARM_VAR_API_KEY is not set; skipping PharmVar API for '%s'", inp)
+        return "Un_available"
+
+    new_alleles = fetch_new_pharmvar_alleles(local_data)
+    if new_alleles is None:
+        return "Un_available"
+
+    if inp in new_alleles:
+        logger.info("Found allele '%s' from PharmVar API", inp)
+        return new_alleles[inp]
+
+    logger.warning("No record found for allele '%s' in local dataset or PharmVar API", inp)
+    return "Un_available"
 
 def filter(dataset, *keys):
 

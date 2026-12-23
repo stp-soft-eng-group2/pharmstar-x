@@ -56,6 +56,9 @@ def get_summary_annotation(star_allele):
                 "Phenotype Category": record["Phenotype Category"],
                 "Variant/Haplotypes": record["Variant/Haplotypes"],
                 "Summary Annotation ID": record["Summary Annotation ID"],
+                # the disease or condition studied, e.g. "Epilepsy"
+                "Phenotype(s)": record.get("Phenotype(s)", ""),
+                "URL": record.get("URL", ""),
                 #this creates an empty list for star allele summary function                    
                 "Allele Matches":[], 
                 })

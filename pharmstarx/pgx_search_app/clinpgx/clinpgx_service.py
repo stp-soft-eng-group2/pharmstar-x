@@ -31,13 +31,19 @@ from .var_drug_summary import search_summary_annotations
 from .drug_guidelines import get_guidelines
 import logging
 
+import requests
+
 logger = logging.getLogger(__name__)
 
-def get_clinpgx_data(star_allele):
+def get_clinpgx_data(star_allele, include_guidelines=True):
     """
     This functin runs all the individual clinpgx modules as 'an API request response'
     and collates the relevant information for one star allele
     into json formatted file
+
+    With include_guidelines=False the relationships file and the guideline
+    API are skipped, which makes the call much faster; "guidelines" is then
+    None (not checked) rather than [] (none found).
     """
     logger.info("Creating ClinPGX dictionary..")
     #creates the dictionary output format
@@ -58,9 +64,14 @@ def get_clinpgx_data(star_allele):
             "drug": record["Drug(s)"],
             "level_of_evidence": record["Level of Evidence"],
             "phenotype_category": record["Phenotype Category"],
+            "phenotypes": record.get("Phenotype(s)", ""),
+            "url": record.get("URL", ""),
             "summary_annotation": record["Allele Matches"],
             "drug_labels": [],
-            "guidelines": []
+            "guidelines": [] if include_guidelines else None,
+            # True when the guideline API could not be reached for this drug,
+            # so "no guidelines" and "could not check" can be told apart.
+            "guidelines_unavailable": False,
         }
         #combine variant summary and extract drug and gene record
         output["variant_summary"].append(clean_summary)
@@ -77,8 +88,16 @@ def get_clinpgx_data(star_allele):
             logger.info("Obtaining drug label info...")
             clean_summary["drug_labels"].append({
                 "source": record["Source"],
-                "PGX Level": record["Testing Level"]
+                "PGX Level": record["Testing Level"],
+                "label_id": record.get("Drug Label ID", ""),
+                "name": record.get("Name", ""),
+                "dosing_info": bool(record.get("Has Dosing Info")),
+                "alternate_drug": bool(record.get("Has Alternate Drug")),
+                "other_guidance": bool(record.get("Has Other Prescribing Guidance")),
             })
+        if not include_guidelines:
+            continue
+
         #combine guidelines through relationship records
         relationships = get_relationship(
             drug_name,
@@ -86,10 +105,16 @@ def get_clinpgx_data(star_allele):
         )
 
         for relationship in relationships:
-            guidelines_record = get_guidelines(
-                    relationship["Chemical_id"],
-                    relationship["Gene_id"]
-                )
+            try:
+                guidelines_record = get_guidelines(
+                        relationship["Chemical_id"],
+                        relationship["Gene_id"]
+                    )
+            except requests.RequestException:
+                # get_guidelines has already logged the error; carry on with
+                # the other drugs rather than failing the whole search.
+                clean_summary["guidelines_unavailable"] = True
+                continue
 
             for record in guidelines_record:
                 logger.info("Obtaining guideline info...")

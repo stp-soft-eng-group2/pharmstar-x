@@ -196,3 +196,22 @@ def test_allele_loader_csv_error_is_propagated(monkeypatch):
 
     with pytest.raises(csv.Error, match="invalid TSV"):
         get_allele_summary([{"Summary Annotation ID": "123"}], "*1")
+
+
+def test_summary_annotation_keeps_phenotypes_and_url(monkeypatch):
+    record = {
+        "Gene": "ABC",
+        "Drug(s)": "clobazam",
+        "Level of Evidence": "3",
+        "Phenotype Category": "Dosage",
+        "Variant/Haplotypes": "ABC*2",
+        "Summary Annotation ID": "1",
+        "Phenotype(s)": "Epilepsy",
+        "URL": "https://www.clinpgx.org/summaryAnnotation/1",
+    }
+    monkeypatch.setattr(var_drug_summary, "load_tsv", lambda _: [record])
+
+    result = get_summary_annotation("ABC*2")
+
+    assert result[0]["Phenotype(s)"] == "Epilepsy"
+    assert result[0]["URL"] == "https://www.clinpgx.org/summaryAnnotation/1"

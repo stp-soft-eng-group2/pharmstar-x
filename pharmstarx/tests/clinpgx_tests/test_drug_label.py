@@ -101,3 +101,12 @@ def test_csv_error_is_propagated(monkeypatch):
         get_drug_label_information("clopidogrel", "ABC")
 
 
+def test_label_flags_are_returned(monkeypatch, sample_drug_label_dataset):
+    sample_drug_label_dataset[0]["Has Dosing Info"] = "Dosing Info"
+    monkeypatch.setattr(drug_label, "load_tsv", lambda _: sample_drug_label_dataset)
+
+    first, second = get_drug_label_information("clopidogrel", "ABC")
+
+    assert first["Has Dosing Info"] == "Dosing Info"
+    assert first["Has Alternate Drug"] == ""
+    assert second["Has Dosing Info"] == ""

@@ -17,7 +17,12 @@ and outputs:
 import requests
 import logging
 
+from django.conf import settings
+from django.core.cache import cache
+
 logger = logging.getLogger(__name__)
+
+GUIDELINE_CACHE_KEY = "clinpgx:guidelines:{chemical_id}:{gene_id}"
 
 def get_guidelines(chemical_id, gene_id):
     """
@@ -25,7 +30,17 @@ def get_guidelines(chemical_id, gene_id):
     from an api GET request from ClinPGX database
     from CPIC and DPWG guidelines
     for drug-chemical relationship
+
+    Results, including "no guidelines", are cached for
+    settings.CLINPGX_GUIDELINE_CACHE_TTL seconds. Failed requests still raise
+    and are not cached.
     """
+    cache_key = GUIDELINE_CACHE_KEY.format(chemical_id=chemical_id, gene_id=gene_id)
+    cached = cache.get(cache_key)
+    if cached is not None:
+        logger.info("Using cached guidelines for %s and %s", chemical_id, gene_id)
+        return cached
+
     logger.info("calling ClinPGX API request for guideline info...")
     guideline_list = []
 
@@ -106,7 +121,8 @@ def get_guidelines(chemical_id, gene_id):
             chemical_id,
             gene_id
         )
-    
+
+    cache.set(cache_key, guideline_list, settings.CLINPGX_GUIDELINE_CACHE_TTL)
     return guideline_list
 
 

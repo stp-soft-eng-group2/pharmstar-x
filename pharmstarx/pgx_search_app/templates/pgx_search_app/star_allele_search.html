@@ -15,14 +15,14 @@
       <span>PharmStar <b>X</b></span>
     </a>
     <span class="topbar-note">PHARMACOGENOMICS <i></i> ALLELE LOOKUP</span>
-    <span class="demo-tag"><span></span> DEMO DATA</span>
+    <span class="status-tag"><span></span> RESEARCH USE ONLY</span>
   </header>
 
   <main class="page-shell">
     <section class="intro" aria-labelledby="page-title">
       <p class="eyebrow">STAR ALLELE SEARCH <span>01 / 01</span></p>
       <h1 id="page-title">Find a star allele.</h1>
-      <p class="intro-copy">Explore a sample CYP2C19 lookup. Search by allele name to preview the result experience.</p>
+      <p class="intro-copy">Search CYP2C19 star alleles.</p>
     </section>
 
     <section class="search-panel" aria-label="Search star alleles">
@@ -30,13 +30,12 @@
         {% csrf_token %}
         <label for="allele-input">Star allele</label>
         <div class="search-row">
-          <span class="gene-prefix" aria-hidden="true">CYP2C19</span>
           <input
             id="allele-input"
             name="allele"
             type="search"
             value="{{ query }}"
-            placeholder="e.g. *2"
+            placeholder="e.g. CYP2D6*4"
             autocomplete="off"
             aria-describedby="search-hint"
             required
@@ -44,20 +43,16 @@
           <button type="submit"><span>Search</span><span class="button-arrow" aria-hidden="true">↗</span></button>
         </div>
         <div class="search-meta">
-          <span id="search-hint">Enter an allele such as <b>*2</b> or <b>CYP2C19 *17</b></span>
+          <span id="search-hint">Enter a gene and star allele, such as <b>CYP2C19*2</b> or <b>CYP2C19 *17</b></span>
           <span class="examples-label">TRY A SAMPLE</span>
         </div>
       </form>
       <div class="sample-links" aria-label="Sample alleles">
-        <form method="post" action="{% url 'star-allele-search' %}">
-          {% csrf_token %}<input type="hidden" name="allele" value="*1"><button type="submit">*1 <span>Reference</span></button>
-        </form>
-        <form method="post" action="{% url 'star-allele-search' %}">
-          {% csrf_token %}<input type="hidden" name="allele" value="*2"><button type="submit">*2 <span>Reduced</span></button>
-        </form>
-        <form method="post" action="{% url 'star-allele-search' %}">
-          {% csrf_token %}<input type="hidden" name="allele" value="*17"><button type="submit">*17 <span>Increased</span></button>
-        </form>
+        {% for sample in samples %}
+          <form method="post" action="{% url 'star-allele-search' %}">
+            {% csrf_token %}<input type="hidden" name="allele" value="{{ sample.name }}"><button type="submit">{{ sample.name }} <span>{{ sample.function }}</span></button>
+          </form>
+        {% endfor %}
       </div>
     </section>
 
@@ -65,28 +60,93 @@
       <section class="result-section" aria-labelledby="result-heading" aria-live="polite">
         <div class="result-heading-row">
           <div>
-            <p class="eyebrow result-eyebrow">LOOKUP RESULT <span>MOCK RECORD</span></p>
+            <p class="eyebrow result-eyebrow">LOOKUP RESULT <span>PHARMVAR</span></p>
             <h2 id="result-heading">{{ result.gene }} <strong>{{ result.allele }}</strong></h2>
           </div>
-          <span class="match-mark" aria-label="Demo match">✓</span>
+          <span class="match-mark" aria-label="Match found">✓</span>
         </div>
         <div class="result-lines">
           <p><span>Gene</span><strong>{{ result.gene }}</strong></p>
-          <p><span>Star allele</span><strong>{{ result.allele }}</strong></p>
-          <p><span>Defining variant</span><strong class="variant-value">{{ result.variant }}</strong></p>
-          <p><span>Function</span><strong>{{ result.function }}</strong></p>
-          <p><span>Example phenotype</span><strong>{{ result.phenotype }}</strong></p>
-          <p><span>Evidence</span><strong>{{ result.evidence }}</strong></p>
+          <p><span>HGNC ID</span><strong>{% if result.hgnc_url %}<a href="{{ result.hgnc_url }}" target="_blank" rel="noopener noreferrer">{{ result.hgnc_id }}</a>{% else %}-{% endif %}</strong></p>
+          <p><span>Star allele</span><strong>{{ result.allele_name }}</strong></p>
+          <p><span>Allele function</span><strong>{{ result.function }}</strong></p>
+          <p><span>PharmVar evidence</span><strong>{{ result.evidence }}</strong></p>
+          {% if result.activity_score is not None %}
+            <p><span>Activity score</span><strong>{{ result.activity_score }}</strong></p>
+          {% endif %}
+          <p><span>Allele type</span><strong>{{ result.allele_type }}{% if result.core_allele %} (sub-allele of {{ result.core_allele }}){% endif %}</strong></p>
+          <p><span>Haplotype (HGVS)</span><strong class="variant-value">{{ result.hgvs }}</strong></p>
+          {% if result.pharmvar_url %}
+            <p><span>Source</span><strong><a href="{{ result.pharmvar_url }}" target="_blank" rel="noopener noreferrer">PharmVar record</a></strong></p>
+          {% endif %}
         </div>
-        <p class="result-disclaimer">Illustrative content only. Not a clinical interpretation.</p>
+
+        <h3 class="result-subheading">Defining variants</h3>
+        {% if result.variants %}
+          <div class="table-scroll">
+            <table class="variant-table">
+              <thead>
+                <tr><th scope="col">PharmVar HGVS</th><th scope="col">GRCh38</th><th scope="col">MANE transcript</th><th scope="col">Impact</th><th scope="col" title="Overall gnomAD allele frequency, as recorded by PharmVar">gnomAD frequency</th></tr>
+              </thead>
+              <tbody>
+                {% for variant in result.variants %}
+                  <tr>
+                    <td class="variant-value">
+                      {% if variant.url %}<a href="{{ variant.url }}" target="_blank" rel="noopener noreferrer">{{ variant.hgvs }}</a>{% else %}{{ variant.hgvs }}{% endif %}
+                      {% if variant.reference %}<small class="variant-build">{{ variant.reference }}</small>{% endif %}
+                    </td>
+                    {% if variant.validation == "valid" %}
+                      <td class="variant-value">{{ variant.grch38|default:"-" }}</td>
+                      <td class="variant-value">{% if variant.transcript_url %}<a href="{{ variant.transcript_url }}" target="_blank" rel="noopener noreferrer">{{ variant.transcript|default:"-" }}</a>{% else %}{{ variant.transcript|default:"-" }}{% endif %}</td>
+                    {% elif variant.validation == "no_transcript" %}
+                      <td class="variant-value">{{ variant.grch38|default:"-" }}</td>
+                      <td class="validation-note" title="{{ variant.warnings|join:' ' }}">Outside the transcript</td>
+                    {% elif variant.validation == "warning" %}
+                      <td colspan="2" class="validation-note" title="{{ variant.warnings|join:' ' }}">VariantValidator returned a warning</td>
+                    {% else %}
+                      <td colspan="2" class="validation-note">Not checked yet</td>
+                    {% endif %}
+                    <td>{{ variant.impact|default:"-" }}</td>
+                    <td class="variant-value">{{ variant.gnomad_frequency|default:"-" }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% if result.variants_not_checked %}
+            <p class="result-note">{{ result.variants_not_checked }} variant{{ result.variants_not_checked|pluralize }} not yet checked with VariantValidator; GRCh38 and MANE transcript appear once checked.</p>
+          {% endif %}
+        {% else %}
+          <p class="result-note">PharmVar lists no defining variants for this allele.</p>
+        {% endif %}
+
+        <h3 class="result-subheading">Drug annotations <span>ClinPGx</span></h3>
+        {% if result.drug_annotations_unavailable %}
+          <p class="result-note">ClinPGx drug information could not be loaded for this allele.</p>
+        {% elif not result.drug_annotations and not result.more_drug_annotations %}
+          <p class="result-note">ClinPGx has no drug annotations for {{ result.allele_name }}.{% if result.core_allele %} Try the core allele, {{ result.core_allele }}.{% endif %}</p>
+        {% else %}
+          {% if result.drug_annotations %}
+            {% include "pgx_search_app/_drug_annotation_table.html" with rows=result.drug_annotations %}
+          {% else %}
+            <p class="result-note">No Level 1 or 2 (high or moderate evidence) annotations.</p>
+          {% endif %}
+          {% if result.more_drug_annotations %}
+            <details class="more-annotations">
+              <summary>Show {{ result.more_drug_annotations|length }} lower-evidence annotation{{ result.more_drug_annotations|length|pluralize }} (Levels 3 and 4)</summary>
+              {% include "pgx_search_app/_drug_annotation_table.html" with rows=result.more_drug_annotations %}
+            </details>
+          {% endif %}
+          {% include "pgx_search_app/_level_legend.html" %}
+        {% endif %}
+        <p class="result-disclaimer">For research and education.</p>
       </section>
     {% elif searched %}
       <section class="empty-result" role="status" aria-live="polite">
         <span class="empty-mark" aria-hidden="true">?</span>
         <div>
-          <h2>No sample record found</h2>
+          <h2>No record found</h2>
           <p>{{ message }}</p>
-          <p class="empty-note">This demo includes CYP2C19 *1, *2, and *17.</p>
         </div>
       </section>
     {% else %}
@@ -94,15 +154,19 @@
         <div class="orbit-mark" aria-hidden="true"><span>02</span><i></i></div>
         <div>
           <p class="welcome-kicker">A clearer path from allele to insight</p>
-          <p class="welcome-copy">Enter a CYP2C19 star allele above to see a sample PharmVar-style record.</p>
+          <p class="welcome-copy">Enter a gene and star allele above to see its PharmVar record, defining variants and ClinPGx drug annotations.</p>
         </div>
         <span class="welcome-rule" aria-hidden="true"></span>
       </section>
     {% endif %}
 
     <footer class="page-footer">
-      <span>PHARMSTAR X <i></i> UI PREVIEW</span>
-      <span>All records on this page are static demonstration data.</span>
+      <span>PHARMSTAR X <i></i> FOR RESEARCH AND EDUCATION ONLY</span>
+      <span class="data-sources">Data from
+        <a href="https://www.pharmvar.org/" target="_blank" rel="noopener noreferrer">PharmVar</a>,
+        <a href="https://www.clinpgx.org/" target="_blank" rel="noopener noreferrer">ClinPGx</a> and
+        <a href="https://variantvalidator.org/" target="_blank" rel="noopener noreferrer">VariantValidator</a>
+      </span>
     </footer>
   </main>
 </body>

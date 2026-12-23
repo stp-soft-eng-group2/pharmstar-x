@@ -117,3 +117,21 @@ def test_output_structure(monkeypatch, sample_relationship_dataset):
     assert "Chemical_id" in test_result[0]
     assert "Chemical_name" in test_result[0]
     assert "Evidence" in test_result[0]
+
+
+# the index is built once per records list and rebuilt when the list changes
+def test_relationship_index_is_reused_and_rebuilt(monkeypatch, sample_relationship_dataset):
+    records = sample_relationship_dataset
+    monkeypatch.setattr(gene_drug_relationship, "load_tsv", lambda _: records)
+
+    first = gene_drug_relationship._relationship_index(records)
+    assert gene_drug_relationship._relationship_index(records) is first
+    assert len(get_relationship(" Clopidogrel", "abc")) == 0  # input is not stripped, as before
+    assert len(get_relationship("CLOPIDOGREL", "abc")) == 1
+
+    records = [dict(sample_relationship_dataset[0], Entity2_name=" Codeine ")]
+
+    assert gene_drug_relationship._relationship_index(records) is not first
+    assert get_relationship("codeine", "ABC")[0]["Chemical_name"] == " Codeine "
+    assert get_relationship("clopidogrel", "ABC") == []
+
