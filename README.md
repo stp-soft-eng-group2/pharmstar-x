@@ -232,7 +232,9 @@ except VariantValidatorError:
     record = None  # API unavailable: show "validation unavailable"
 
 # Several variants, e.g. to enrich PharmVar results: {hgvs_genomic: record or None}
-records = get_validated_variants(["NC_000017.10:g.48275363C>A", "NC_000001.10:g.97544543G>A"])
+records = get_validated_variants(
+    ["NC_000017.10:g.48275363C>A", "NC_000001.10:g.97544543G>A"]
+)
 ```
 
 `get_validated_variant` raises `VariantValidatorError` if the API cannot be reached after retries, and `ValueError` for an empty description.

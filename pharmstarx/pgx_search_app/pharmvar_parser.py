@@ -1,3 +1,14 @@
+"""
+Load, search, filter, and format PharmVar allele and variant data.
+
+Notes
+-----
+Alleles missing from the local JSON dataset are searched in the PharmVar
+REST API only when PHARMVAR_API_FALLBACK is true and PHARM_VAR_API_KEY is
+set; the download is cached (see search_pharmvar_api).
+
+"""
+
 import json
 from pathlib import Path
 import requests
@@ -6,6 +17,7 @@ from django.core.cache import cache
 
 import logging
 
+# sets up the logger
 logger = logging.getLogger(__name__)
 
 PHARMVAR_ALLELES_API_URL = (
@@ -32,11 +44,31 @@ def data_load(path_to_dataset):
     """
     Load the Pharmvar json database into memory.
 
-    Outputs the data structure as the variable data
+    Parameters
+    ----------
+    path_to_dataset : str
+        Path to the Pharmvar json dataset relative to the script directory.
+
+    Returns
+    -------
+    data : object
+        The data structure as the variable data.
+
+    Raises
+    ------
+    EmptyDatasetError
+        If the dataset file is empty or contains no records.
+    FileNotFoundError
+        If the dataset file is not found.
+    json.JSONDecodeError
+        If the dataset file contains invalid JSON.
+
     """
     # defaults the path to start from the script's directory
     file_path = Path(__file__).parent.joinpath(path_to_dataset)
+    # logging the start of pharmvar data loading
     logger.info("Loading PharmVar dataset from %s", file_path)
+    # tries to open the pharmvar dataset and fails ellegantly with clear reasoning.
     try:
         # opens and reads the database
         with open(file_path, "r") as file:
@@ -63,15 +95,25 @@ def data_load(path_to_dataset):
 
 def search_star(data, inp):
     """
-    Search the Pharmvar local json database and collates information.
-    If the allele is not in the local database, the Pharmvar API can be searched
-    instead (see search_pharmvar_api; off by default).
+    Search the Pharmvar local json database and collate information.
 
-    Input parameter "data" is the loaded Pharmvar output of the data_load() function
+    If the allele is not in the local database, the Pharmvar API can be
+    searched instead (see search_pharmvar_api; off by default).
 
-    Input parameter "inp" is the star allele being searched for.
+    Parameters
+    ----------
+    data : list of dict
+        The loaded Pharmvar output of the data_load() function.
+    inp : object
+        The star allele being searched for.
 
-    The output is the allele found as a result of the search
+    Returns
+    -------
+    user_dataset : dict or str
+        The allele found as a result of the search, or "Un_available" if
+        no record is found or the PharmVar API cannot be used. API errors
+        are logged, not raised.
+
     """
     n = 0  # sets the counter to 0
 
@@ -106,28 +148,55 @@ def search_star(data, inp):
 
 
 def pharmvar_api_enabled():
-    """True when the PharmVar API fallback is switched on and has an API key."""
+    """
+    Check whether the PharmVar API fallback can be used.
+
+    Returns
+    -------
+    bool
+        True when settings.PHARMVAR_API_FALLBACK is on and
+        settings.PHARMVAR_API_KEY is set.
+
+    """
     return bool(settings.PHARMVAR_API_FALLBACK and settings.PHARMVAR_API_KEY)
 
 
 def pharmvar_api_down():
-    """True for a few minutes after a PharmVar API request failed."""
+    """
+    Check whether a PharmVar API request failed recently.
+
+    Returns
+    -------
+    bool
+        True for settings.PHARMVAR_API_RETRY_AFTER seconds after a failed
+        request, otherwise False.
+
+    """
     return bool(cache.get(PHARMVAR_API_DOWN_KEY))
 
 
 def fetch_new_pharmvar_alleles(local_data=()):
     """
-    Download every allele from the Pharmvar API and keeps those missing from the
-    local dataset, as {alleleName: allele}.
+    Download the Pharmvar alleles that are missing from the local dataset.
 
+    Parameters
+    ----------
+    local_data : list of dict, optional
+        The loaded local dataset; its alleles are left out of the result.
+
+    Returns
+    -------
+    new_alleles : dict or None
+        {alleleName: allele} for alleles not in local_data, or None if the
+        API failed now or recently.
+
+    Notes
+    -----
     The download is large and slow, so the result is cached for
-    settings.PHARMVAR_API_CACHE_TTL (a day by default): only the first search for
-    a missing allele waits on Pharmvar. After a failed request nothing is fetched
-    for settings.PHARMVAR_API_RETRY_AFTER seconds.
+    settings.PHARMVAR_API_CACHE_TTL (a day by default): only the first search
+    for a missing allele waits on Pharmvar. After a failed request nothing is
+    fetched for settings.PHARMVAR_API_RETRY_AFTER seconds.
 
-    Input parameter "local_data" is the loaded local dataset.
-
-    The output is the dict, or None if the API failed now or recently.
     """
     new_alleles = cache.get(PHARMVAR_API_CACHE_KEY)
     if new_alleles is not None:
@@ -167,17 +236,26 @@ def search_pharmvar_api(inp, local_data=()):
     """
     Search the Pharmvar API for an allele that is not in the local dataset.
 
-    Only runs when settings.PHARMVAR_API_FALLBACK is true and PHARM_VAR_API_KEY is
-    set. Uses fetch_new_pharmvar_alleles, so the download is cached and any
-    request error is logged rather than raised: a search never fails because
-    Pharmvar is slow or down.
+    Parameters
+    ----------
+    inp : str
+        The uppercased star allele being searched for.
+    local_data : list of dict, optional
+        The loaded local dataset.
 
-    Input parameter "inp" is the uppercased star allele being searched for.
+    Returns
+    -------
+    dict or str
+        The allele record, or "Un_available" if it is not found or the API
+        cannot be used.
 
-    Input parameter "local_data" is the loaded local dataset.
+    Notes
+    -----
+    Only runs when settings.PHARMVAR_API_FALLBACK is true and
+    PHARM_VAR_API_KEY is set. Uses fetch_new_pharmvar_alleles, so the download
+    is cached and any request error is logged rather than raised: a search
+    never fails because Pharmvar is slow or down.
 
-    The output is the allele record, or "Un_available" if it is not found or the
-    API cannot be used.
     """
     if not settings.PHARMVAR_API_FALLBACK:
         logger.info("PharmVar API fallback is off; '%s' is unavailable", inp)
@@ -201,21 +279,27 @@ def search_pharmvar_api(inp, local_data=()):
 
 def filter(dataset, *keys):
     """
-    Filter allele data to the data the user is interested in
-    including alleleName, geneSymbol, pvId, function, hgvs, variants,
+    Filter allele data to the data the user is interested in.
+
+    Includes alleleName, geneSymbol, pvId, function, hgvs, variants,
     url, and references.
 
-    The input parameters are user_dataset, *keys:
+    Parameters
+    ----------
+    dataset : dict or str
+        The primary use is to provide this function with the allele retrieved
+        from the Pharmvar json dataset. However, the function is dynamic and
+        can work with any object from a json structured dataset.
+    *keys : str
+        A comma seperated list of the keys from a json object that the user is
+        interested in.
 
-    dataset = The primary use is to provide this function with the
-    allele retrieved from the Pharmvar json dataset. However, the function is dynamic
-    and can work with any object from a json structured dataset.
+    Returns
+    -------
+    filtered_data : list of dict or str
+        A filtered version of the allele information set in the form of a list
+        of seperate dictionaries, each representing a field of interest.
 
-    *keys = a comma seperated list of the keys from a json object that the user is
-    interested in.
-
-    The output is a filtered version of the allele information set in the form of a
-    list of seperate dictionaries, each representing a field of interest
     """
     if dataset == "Un_available":
         logger.warning("Dataset is unavailable; skipping filter")
@@ -234,64 +318,111 @@ def filter(dataset, *keys):
 
 
 def variant_filtered(filtered_data):
-    """Collate filtered data of variant."""
+    """
+    Filter and deduplicate variant entries from filtered allele data.
+
+    Parameters
+    ----------
+    filtered_data : list of dict or str
+        Filtered allele data output from filter().
+
+    Returns
+    -------
+    interesting_var_info : list of dict or str
+        Selected variant dictionaries, or "Un-available" if
+        filtered_data is unavailable.
+
+    """
 
     def var_help(key, dict_list, value):
+        """
+        Helper function to help avoid double looping as each
+           variant[key] in a raw variant list is compared to
+           each variant[key] in an extracted variant list.
+
+        Parameters
+        ----------
+        key : str
+            Contains the key to search for in extracted variant list
+        dict_list : list of dict
+            The extracted variant list
+        value : str or int
+            The value at variant[key] of the raw variant list
+            in practice this is variantid which is an integer
+            but the helper function could theoretically be used
+            for other value types as-well
+
+        Returns
+        -------
+        bool
+            True if value matches any entry at dict_list[key], otherwise False.
+
+        """
+        # Loops through what was already found and test if they match at the key of intrest
         for each in dict_list:
             if value == each[key]:
                 return True
             else:
                 continue
-
         return False
 
+    # informs the data is un-avaialble
     if filtered_data == "Un_available":
         logger.warning("Filtered data is unavailable; variant_filtered returning Un-available")
         interesting_var_info = "Un-available"
         return interesting_var_info
 
     else:
+        # selects the variants from the filtered data
         raw_variants_list = filtered_data[5]["variants"]
-
+        # three tiers of variants which will have unique variants to avoid duplication
         selected_variants_list = []
         temp_var = []
         worst_var = []
 
         for var_obj in raw_variants_list:
+            # Uses the helper function to see if the variant id is already in top tier
             if not var_help("variantId", selected_variants_list, var_obj["variantId"]):
+                # if the reference collections is grch37 or grch38 places variant in top tier
                 if (
                     "GRCh37" in var_obj["referenceCollections"]
                     or "GRCh38" in var_obj["referenceCollections"]
                 ):
                     selected_variants_list.append(var_obj)
+                # if the variant id is in temp_var moves on to the next variant
                 elif var_help("variantId", temp_var, var_obj["variantId"]):
                     continue
+                # if "NC" code is present the unique variant is added to the secound tier
                 elif "NC" in var_obj["hgvs"] or var_obj["position"]:
                     temp_var.append(var_obj)
+                # if all else fails, checks if in worst tier and if not appends the variant
                 elif var_help("variantId", worst_var, var_obj["variantId"]):
                     continue
                 else:
                     worst_var.append(var_obj)
             else:
                 continue
-
+        # for every variant in worst tier checks if equivilent is present in other tiers
         for var in worst_var:
             if var_help("variantId", selected_variants_list, var["variantId"]) or var_help(
                 "variantId", temp_var, var["variantId"]
             ):
                 continue
             else:
+                # if not present in any other tier worst variant is added to the top tier
                 selected_variants_list.append(var)
-
+        # if a variant in secound tier is not in the first, the variant is added
         for var in temp_var:
             if var_help("variantId", selected_variants_list, var["variantId"]):
                 continue
             else:
                 selected_variants_list.append(var)
-
+        # filters unique variants in the first tier for information of interest
         interesting_var_info = []
         for var in selected_variants_list:
+            # variable to contian the final variant information
             variant = {}
+            # adds variant information of interest to the variant variable
             for var_data in [
                 "hgvs",
                 "variantId",
@@ -303,26 +434,44 @@ def variant_filtered(filtered_data):
                 "url",
             ]:
                 variant[var_data] = var[var_data]
-
+            # attaches relevent information for every unique variant to a final list
             interesting_var_info.append(variant)
 
         return interesting_var_info
 
 
 def validator_connector(interesting_var_info):
-    """Add info of star allele from VV."""
+    """
+    Build a JSON-encoded list of variant identifiers for validation.
+
+    Parameters
+    ----------
+    interesting_var_info : list of dict or str
+        Variant dictionaries or an unavailable string
+
+    Returns
+    -------
+    str
+        JSON list of variant strings, or un-available if
+        interesting_var_info is unavailable.
+
+    """
+    # returns un-available when a star allele is not found
     if interesting_var_info == "Un-available":
         logger.warning("Variant info is unavailable; validator_connector returning Un-available")
         return interesting_var_info
     else:
+        # list to append hgvs codes into
         validator_search_vars = []
-
+        # loops through each variant
         for var in interesting_var_info:
+            # if NC codes present in hgvs or position they are added first
             if "NC" in var["hgvs"]:
                 validator_search_vars.append(var["hgvs"])
             elif "NC" in var["position"]:
                 validator_search_vars.append(var["position"])
+            # otherwise, the hgvs code whatever it is, is added
             else:
                 validator_search_vars.append(var["hgvs"])
-
+        # returns the output in json format to be sent to variant validator
         return json.dumps(validator_search_vars)
