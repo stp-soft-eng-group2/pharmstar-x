@@ -43,7 +43,7 @@ jobs:
       - name: Run tests and coverage
         run: python -m pytest
 
-    ruff:
+  ruff:
       name: Ruff lint and format
       runs-on: ubuntu-latest
 
