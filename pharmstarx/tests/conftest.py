@@ -5,7 +5,8 @@ from django.core.cache import cache
 
 @pytest.fixture(autouse=True)
 def isolated_cache(settings):
-    """Give every test its own empty in-memory cache.
+    """
+    Give every test its own empty in-memory cache.
 
     This ensures tests never read or write the project's persistent cache.
     """
@@ -28,7 +29,8 @@ def no_pharmvar_api(settings):
 
 @pytest.fixture(autouse=True)
 def no_network_get(monkeypatch):
-    """Fail any real HTTP GET (PharmVar, ClinPGx guidelines) as if offline.
+    """
+    Fail any real HTTP GET (PharmVar, ClinPGx guidelines) as if offline.
 
     Tests that need a response replace requests.get themselves.
     """
