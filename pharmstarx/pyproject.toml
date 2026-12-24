@@ -52,7 +52,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 # ignore docstring, naming rules in tests
-"tests/*" = ["D", "N"]
+"tests/**/*" = ["D", "N"]
 
 [tool.setuptools.dynamic]
 dependencies = { file = ["requirements.txt"] }
