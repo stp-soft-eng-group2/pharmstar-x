@@ -94,9 +94,7 @@ def test_auth_state_from_credentials(monkeypatch):
     monkeypatch.setattr(validator, "EMAIL", "user@example.com")
     monkeypatch.setattr(validator, "PASSWORD", "pw")
     token = make_jwt({"exp": 9999999999})
-    monkeypatch.setattr(
-        validator, "get_initial_tokens", lambda *_: (token, "refresh", "cookie")
-    )
+    monkeypatch.setattr(validator, "get_initial_tokens", lambda *_: (token, "refresh", "cookie"))
 
     state = validator._auth_state_from_credentials()
 

@@ -177,8 +177,14 @@ def test_find_allele_builds_record_from_pharmvar(dataset):
 
 @pytest.mark.parametrize(
     "code, label",
-    [("D", "Definitive"), ("M", "Moderate"), ("L", "Limited"), ("0", "Not assigned"),
-     ("X", "X"), (None, "Not available")],
+    [
+        ("D", "Definitive"),
+        ("M", "Moderate"),
+        ("L", "Limited"),
+        ("0", "Not assigned"),
+        ("X", "X"),
+        (None, "Not available"),
+    ],
 )
 def test_find_allele_labels_pharmvar_evidence(dataset, code, label):
     dataset[0]["evidenceLevel"] = code
@@ -308,8 +314,17 @@ def test_sample_alleles_skips_missing_samples(dataset):
 def test_records_have_the_fields_the_template_uses(dataset):
     # Minimum fields for the page; later chunks may add more but must keep these.
     required = {
-        "gene", "allele", "allele_name", "function", "evidence", "activity_score",
-        "allele_type", "core_allele", "hgvs", "pharmvar_url", "variants",
+        "gene",
+        "allele",
+        "allele_name",
+        "function",
+        "evidence",
+        "activity_score",
+        "allele_type",
+        "core_allele",
+        "hgvs",
+        "pharmvar_url",
+        "variants",
     }
 
     record, _ = lookup.find_allele("CYP2C19*2")
@@ -328,22 +343,28 @@ def test_known_genes_is_worked_out_once(dataset):
 
 def test_drug_annotations_are_sorted_and_split_by_evidence(dataset, clinpgx):
     summaries, calls = clinpgx
-    summaries.extend([
-        make_summary("warfarin", "3"),
-        make_summary("Clopidogrel", "1A"),
-        make_summary("amitriptyline", "1A"),
-        make_summary("citalopram", "2B"),
-        make_summary("mystery", ""),
-        make_summary("tramadol", "4"),
-    ])
+    summaries.extend(
+        [
+            make_summary("warfarin", "3"),
+            make_summary("Clopidogrel", "1A"),
+            make_summary("amitriptyline", "1A"),
+            make_summary("citalopram", "2B"),
+            make_summary("mystery", ""),
+            make_summary("tramadol", "4"),
+        ]
+    )
 
     record, _ = lookup.find_allele("CYP2C19*2")
 
     assert [row["drug"] for row in record["drug_annotations"]] == [
-        "amitriptyline", "Clopidogrel", "citalopram",
+        "amitriptyline",
+        "Clopidogrel",
+        "citalopram",
     ]
     assert [row["drug"] for row in record["more_drug_annotations"]] == [
-        "warfarin", "tramadol", "mystery",
+        "warfarin",
+        "tramadol",
+        "mystery",
     ]
     assert record["more_drug_annotations"][2]["evidence_group"] == "Unknown"
     assert calls == [("CYP2C19*2", True)]
@@ -357,18 +378,20 @@ def test_drug_annotation_row(dataset, clinpgx):
 
     record, _ = lookup.find_allele("CYP2C19*2")
 
-    assert record["drug_annotations"] == [{
-        "drug": "clopidogrel",
-        "evidence_level": "1A",
-        "evidence_group": "High",
-        "phenotype_category": "Efficacy",
-        "phenotypes": "Coronary Disease; Stroke",
-        "annotation_text": "First. Second.",
-        "url": "https://www.clinpgx.org/summaryAnnotation/clopidogrel",
-        "labels": [],
-        "guidelines": [],
-        "guidelines_unavailable": False,
-    }]
+    assert record["drug_annotations"] == [
+        {
+            "drug": "clopidogrel",
+            "evidence_level": "1A",
+            "evidence_group": "High",
+            "phenotype_category": "Efficacy",
+            "phenotypes": "Coronary Disease; Stroke",
+            "annotation_text": "First. Second.",
+            "url": "https://www.clinpgx.org/summaryAnnotation/clopidogrel",
+            "labels": [],
+            "guidelines": [],
+            "guidelines_unavailable": False,
+        }
+    ]
 
 
 def test_drug_annotations_unavailable_when_clinpgx_rejects_allele(dataset, monkeypatch):
@@ -401,17 +424,25 @@ def test_find_allele_finds_real_drug_annotations():
 
 def test_drug_labels_are_sorted_with_links_and_blank_level(dataset, clinpgx):
     summaries, _ = clinpgx
-    summaries.append(make_summary("clopidogrel", "1A", labels=[
-        make_label("HCSC", "", label_id=""),
-        make_label("FDA", "Actionable PGx", label_id="PA166104948", alternate_drug=True),
-        make_label("EMA", "Informative PGx", label_id="PA166104777"),
-    ]))
+    summaries.append(
+        make_summary(
+            "clopidogrel",
+            "1A",
+            labels=[
+                make_label("HCSC", "", label_id=""),
+                make_label("FDA", "Actionable PGx", label_id="PA166104948", alternate_drug=True),
+                make_label("EMA", "Informative PGx", label_id="PA166104777"),
+            ],
+        )
+    )
 
     record, _ = lookup.find_allele("CYP2C19*2")
     labels = record["drug_annotations"][0]["labels"]
 
     assert [(label["source"], label["pgx_level"]) for label in labels] == [
-        ("FDA", "Actionable PGx"), ("EMA", "Informative PGx"), ("HCSC", "Not stated"),
+        ("FDA", "Actionable PGx"),
+        ("EMA", "Informative PGx"),
+        ("HCSC", "Not stated"),
     ]
     assert labels[0]["url"] == "https://www.clinpgx.org/labelAnnotation/PA166104948"
     assert labels[0]["pgx_level_description"].startswith("Dose adjustment")
@@ -422,7 +453,11 @@ def test_drug_labels_are_sorted_with_links_and_blank_level(dataset, clinpgx):
 
 def test_drug_guidelines_drop_repeats(dataset, clinpgx):
     summaries, _ = clinpgx
-    cpic = {"source": "cpic", "title": "CPIC clopidogrel", "literature_link": "https://x.test/a.pdf"}
+    cpic = {
+        "source": "cpic",
+        "title": "CPIC clopidogrel",
+        "literature_link": "https://x.test/a.pdf",
+    }
     dpwg = {"source": "dpwg", "title": "DPWG clopidogrel", "literature_link": None}
     summaries.append(make_summary("clopidogrel", "1A", guidelines=[cpic, dpwg, dict(cpic)]))
 
@@ -522,9 +557,7 @@ def test_gnomad_frequency(frequencies, expected):
 
 
 def test_variants_show_gnomad_frequency(dataset):
-    dataset[0]["variants"][0]["variantFrequency"] = [
-        {"source": "GnomAD", "frequency": 0.160234}
-    ]
+    dataset[0]["variants"][0]["variantFrequency"] = [{"source": "GnomAD", "frequency": 0.160234}]
 
     record, _ = lookup.find_allele("CYP2C19*2")
 
@@ -538,7 +571,8 @@ def test_variant_outside_the_transcript_keeps_its_grch38_locus(dataset, monkeypa
         warnings=["TranscriptIdentificationWarning: no transcript overlaps"],
     )
     monkeypatch.setattr(
-        lookup, "get_cached_validated_variant",
+        lookup,
+        "get_cached_validated_variant",
         lambda hgvs: intergenic if hgvs == "NC_000010.11:g.94781859G>A" else None,
     )
 

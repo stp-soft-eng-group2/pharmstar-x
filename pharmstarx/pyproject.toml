@@ -1,9 +1,9 @@
-#following https://setuptools.pypa.io/en/latest/userguide/quickstart.html
+# following https://setuptools.pypa.io/en/latest/userguide/quickstart.html
 
-#declares build system dependencies. which library
+# declares build system dependencies. which library
 [build-system]
 requires = ["setuptools"]
-#version?
+# version?
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -12,13 +12,15 @@ version = "0.0.1"
 requires-python = ">=3.13"
 dynamic = ["dependencies"]
 
+[tool.coverage.report]
+omit = ["*/tests/*", "*/test_*.py", "*/tests.py", "*/migrations/*", "*/__init__.py"]
+fail_under = 81
+show_missing = true
 
-[tool.setuptools.dynamic]
-dependencies = {file = ["requirements.txt"]}
-
-[tool.setuptools.packages.find]
-include = ["pgx_search_app*", "pharmstarx*"]
-exclude = ["tests*"]
+[tool.coverage.run]
+source = ["pgx_search_app"]
+omit = ["*/tests/*", "*/test_*.py", "*/tests.py", "*/migrations/*", "*/__init__.py"]
+branch = true
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "pharmstarx.settings"
@@ -26,14 +28,35 @@ testpaths = ["tests"]
 python_files = ["test_*.py"]
 addopts = "--cov=pgx_search_app --cov-branch --cov-report=term-missing --cov-report=html --cov-fail-under=81"
 
-[tool.coverage.run]
-source = ["pgx_search_app"]
-omit = ["*/tests/*", "*/test_*.py", "*/tests.py", "*/migrations/*", "*/__init__.py"]
-branch = true
+[tool.ruff]
+# Maximum line length, following modern PEP-8
+line-length = 99
 
-[tool.coverage.report]
-omit = ["*/tests/*", "*/test_*.py", "*/tests.py", "*/migrations/*", "*/__init__.py"]
-fail_under = 81
-show_missing = true
+[tool.ruff.format]
+quote-style = "double"
+line-ending = "auto"
 
+[tool.ruff.lint]
+# prompt "line-too-long" rule
+select = ["D", "E", "W", "F", "N"]
+ignore = [
+  "D105",
+  "D104", # ignores docstrings on some unimportant files i.e __init__
+  "D107", # skip docstrings in class constructors.
+  "D212", # summary on the second line of the docstring block.
+  "D203", # don’t need a blank line before class docstrings.
+  "D100", # omit module-level docstrings.
+  "D205", # can write multi-line summaries without inserting a blank line afterward
+  "D401" # summaries can be descriptive
+]
 
+[tool.ruff.lint.per-file-ignores]
+# ignore docstring, naming rules in tests
+"test_*.py" = ["D", "N"]
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+[tool.setuptools.packages.find]
+include = ["pgx_search_app*", "pharmstarx*"]
+exclude = ["tests*"]

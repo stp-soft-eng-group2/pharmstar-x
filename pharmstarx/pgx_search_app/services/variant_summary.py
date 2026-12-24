@@ -1,4 +1,5 @@
-"""Turn raw VariantValidator responses into flat records for views.
+"""
+Turn raw VariantValidator responses into flat records for views.
 
 Everything here is pure: no Django, cache or HTTP. The service in
 variant_validator.py fetches and caches the full response; this module only
@@ -11,18 +12,39 @@ RESERVED_RESPONSE_KEYS = {"flag", "metadata", "request", "response", "url"}
 # RefSeq accessions of the GRCh37 chromosomes (1 to 22, X, Y). Each GRCh38
 # chromosome is the next version, e.g. NC_000010.10 is GRCh37 and NC_000010.11
 # is GRCh38. PharmVar gives variants on both builds.
-GRCH37_ACCESSIONS = frozenset({
-    "NC_000001.10", "NC_000002.11", "NC_000003.11", "NC_000004.11",
-    "NC_000005.9", "NC_000006.11", "NC_000007.13", "NC_000008.10",
-    "NC_000009.11", "NC_000010.10", "NC_000011.9", "NC_000012.11",
-    "NC_000013.10", "NC_000014.8", "NC_000015.9", "NC_000016.9",
-    "NC_000017.10", "NC_000018.9", "NC_000019.9", "NC_000020.10",
-    "NC_000021.8", "NC_000022.10", "NC_000023.10", "NC_000024.9",
-})
+GRCH37_ACCESSIONS = frozenset(
+    {
+        "NC_000001.10",
+        "NC_000002.11",
+        "NC_000003.11",
+        "NC_000004.11",
+        "NC_000005.9",
+        "NC_000006.11",
+        "NC_000007.13",
+        "NC_000008.10",
+        "NC_000009.11",
+        "NC_000010.10",
+        "NC_000011.9",
+        "NC_000012.11",
+        "NC_000013.10",
+        "NC_000014.8",
+        "NC_000015.9",
+        "NC_000016.9",
+        "NC_000017.10",
+        "NC_000018.9",
+        "NC_000019.9",
+        "NC_000020.10",
+        "NC_000021.8",
+        "NC_000022.10",
+        "NC_000023.10",
+        "NC_000024.9",
+    }
+)
 
 
 def genome_build_for(hgvs):
-    """The genome build to send with an HGVS description: GRCh37 for a GRCh37
+    """
+    Genome build to send with an HGVS description: GRCh37 for a GRCh37
     chromosome accession, otherwise GRCh38.
 
     VariantValidator rejects a variant outside a transcript when the build does
@@ -52,7 +74,8 @@ def variant_entries(response_data):
 
 
 def summarise_variant(hgvs_genomic, response_data):
-    """Flatten a raw VariantValidator response into the fields views need.
+    """
+    Flatten a raw VariantValidator response into the fields views need.
 
     The MANE Select entry is used when there is one, otherwise the first entry.
     Fields VariantValidator did not return are None; valid is true only

@@ -36,3 +36,25 @@ jobs:
 
       - name: Run tests and coverage
         run: python -m pytest
+
+  ruff:
+      name: Ruff lint and format
+      runs-on: ubuntu-latest
+
+      steps:
+        - name: Checkout repository
+          uses: actions/checkout@v4
+
+        - name: Set up Python
+          uses: actions/setup-python@v5
+          with:
+            python-version: "3.13"
+
+        - name: Install Ruff
+          run: pip install ruff==0.17.8
+
+        - name: Run Ruff lint check
+          run: ruff check --config pharmstarx/pyproject.toml .
+
+        - name: Run Ruff format check
+          run: ruff format --check --config pharmstarx/pyproject.toml .

@@ -136,8 +136,8 @@ MAILERS = {
 # Logging
 # https://docs.djangoproject.com/en/6.1/howto/logging/
 LOGGING = {
-    "version": 1, #dictConfig format version
-    "disable_existing_loggers": False, #retain default loggers
+    "version": 1,  # dictConfig format version
+    "disable_existing_loggers": False,  # retain default loggers
     "handlers": {
         "console": {
             "class": "logging.StreamHandler",
@@ -145,33 +145,32 @@ LOGGING = {
             "level": "INFO",
         },
         "file": {
-            "class": "logging.handlers.RotatingFileHandler", #use rotating filehandler
+            "class": "logging.handlers.RotatingFileHandler",
+            # use rotating filehandler
             "filename": "pharmstarx.log",
-            "maxBytes": 1024 * 1024 ,
+            "maxBytes": 1024 * 1024,
             "backupCount": 3,
             "level": "WARNING",
             "formatter": "standard",
         },
     },
     "loggers": {
-        "pgx_search_app": { #process all loggers into handler, unless specified #do we wanna specify or not?
+        "pgx_search_app": {  # process all loggers into handler, unless specified
             "level": "DEBUG",
             "handlers": ["file"],
-            "propagate": False, #how to both have on terminal and log file
+            "propagate": False,  # how to both have on terminal and log file
         },
     },
-    "formatters": { 
+    "formatters": {
         "standard": {
-            "format": "{asctime} {levelname} ({name}: {lineno}) - {message}" ,
+            "format": "{asctime} {levelname} ({name}: {lineno}) - {message}",
             "style": "{",
         },
         "simple": {
             "format": "{asctime} {levelname} {module} {message}",
             "style": "{",
         },
-
-    } 
-
+    },
 }
 
 # Persistent cache shared by every process on the same machine (runserver, workers,
@@ -190,9 +189,7 @@ CACHES = {
 
 VARIANT_VALIDATOR_EMAIL = os.getenv("VARIANT_VALIDATOR_EMAIL")
 VARIANT_VALIDATOR_PASSWORD = os.getenv("VARIANT_VALIDATOR_PASSWORD")
-VARIANT_VALIDATOR_CACHE_TTL = int(
-    os.getenv("VARIANT_VALIDATOR_CACHE_TTL", 30 * 24 * 60 * 60)
-)
+VARIANT_VALIDATOR_CACHE_TTL = int(os.getenv("VARIANT_VALIDATOR_CACHE_TTL", 30 * 24 * 60 * 60))
 VARIANT_VALIDATOR_MISSING_CACHE_TTL = int(
     os.getenv("VARIANT_VALIDATOR_MISSING_CACHE_TTL", 10 * 60)
 )
@@ -201,14 +198,10 @@ VARIANT_VALIDATOR_AUTH_CACHE_TTL = int(
 )
 # Seconds. The API often takes close to 30 s to answer, so the read timeout is
 # longer, and one retry covers slow or failed first requests.
-VARIANT_VALIDATOR_CONNECT_TIMEOUT = float(
-    os.getenv("VARIANT_VALIDATOR_CONNECT_TIMEOUT", 5)
-)
+VARIANT_VALIDATOR_CONNECT_TIMEOUT = float(os.getenv("VARIANT_VALIDATOR_CONNECT_TIMEOUT", 5))
 VARIANT_VALIDATOR_READ_TIMEOUT = float(os.getenv("VARIANT_VALIDATOR_READ_TIMEOUT", 45))
 VARIANT_VALIDATOR_MAX_RETRIES = int(os.getenv("VARIANT_VALIDATOR_MAX_RETRIES", 1))
-VARIANT_VALIDATOR_RETRY_BACKOFF = float(
-    os.getenv("VARIANT_VALIDATOR_RETRY_BACKOFF", 2)
-)
+VARIANT_VALIDATOR_RETRY_BACKOFF = float(os.getenv("VARIANT_VALIDATOR_RETRY_BACKOFF", 2))
 
 # PharmVar API, used only when an allele is not in the local dataset. Off by
 # default. It downloads every allele, which is slow, so the download is cached
@@ -225,6 +218,4 @@ PHARMVAR_API_CACHE_TTL = int(os.getenv("PHARMVAR_API_CACHE_TTL", 24 * 60 * 60))
 PHARMVAR_API_RETRY_AFTER = int(os.getenv("PHARMVAR_API_RETRY_AFTER", 5 * 60))
 
 # ClinPGx guideline API responses change rarely, so they are cached for a week.
-CLINPGX_GUIDELINE_CACHE_TTL = int(
-    os.getenv("CLINPGX_GUIDELINE_CACHE_TTL", 7 * 24 * 60 * 60)
-)
+CLINPGX_GUIDELINE_CACHE_TTL = int(os.getenv("CLINPGX_GUIDELINE_CACHE_TTL", 7 * 24 * 60 * 60))

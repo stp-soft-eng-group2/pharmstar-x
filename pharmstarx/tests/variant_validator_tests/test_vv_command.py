@@ -127,7 +127,10 @@ def test_rejects_json_that_is_not_a_list(tmp_path):
         run_command(f"--input={path}")
 
 
-@patch(COMMAND_VALIDATE, side_effect=ValueError("Each variant must have a non-empty description."))
+@patch(
+    COMMAND_VALIDATE,
+    side_effect=ValueError("Each variant must have a non-empty description."),
+)
 def test_reports_invalid_variant_as_command_error(_validate):
     with pytest.raises(CommandError, match="non-empty description"):
         run_command("--variant= ", "--genome-build=GRCh38")

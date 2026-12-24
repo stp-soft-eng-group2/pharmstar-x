@@ -11,7 +11,6 @@ def test_load_returns_records():
     assert records
 
 
-
 # check if file is empty, raise error. had Copilot Fusion (gpt-6-luna)
 # to help create a mock empty file to catch raise value error.
 def test_load_empty_tsv(monkeypatch):
@@ -21,12 +20,10 @@ def test_load_empty_tsv(monkeypatch):
         load_tsv("empty.tsv")
 
 
-
-#check if file is missing
+# check if file is missing
 def test_load_file_not_found():
     with pytest.raises(FileNotFoundError):
         load_tsv("fake.tsv")
-
 
 
 # check each file is read once and the same rows are returned after that

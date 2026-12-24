@@ -1,4 +1,5 @@
-"""Find the star allele record shown on the search page.
+"""
+Find the star allele record shown on the search page.
 
 The view only calls find_allele(). It returns one flat record per allele, built
 from the local PharmVar dataset; the view does not need to change when the data
@@ -12,7 +13,8 @@ hgnc_id comes from the VariantValidator cache, so it is empty until at least
 one of the allele's variants has been checked.
 
 Each entry in "variants" has: hgvs, impact, reference, url,
-gnomad_frequency (PharmVar's copy of the gnomAD frequency, as text), validator_hgvs (the description sent to VariantValidator), and from the
+gnomad_frequency (PharmVar's copy of the gnomAD frequency, as text), validator_hgvs
+(the description sent to VariantValidator), and from the
 VariantValidator cache: validation ("valid"; "no_transcript" for a variant
 outside the transcript, such as a promoter variant, which still has a GRCh38
 locus; "warning" when VariantValidator could not interpret it; or "not_checked"),
@@ -95,7 +97,8 @@ NOT_AVAILABLE = "Not available"
 
 
 def parse_allele_query(query):
-    """Return (gene, star allele) from the search text, e.g. ("CYP2D6", "*4").
+    """
+    Return (gene, star allele) from the search text, e.g. ("CYP2D6", "*4").
 
     The gene is uppercased. Returns None if the text does not match a star allele.
     """
@@ -108,7 +111,8 @@ def parse_allele_query(query):
 
 @cache
 def known_genes():
-    """Gene symbols in the PharmVar dataset, sorted.
+    """
+    Gene symbols in the PharmVar dataset, sorted.
 
     Worked out once per process, like the dataset itself. Tests that replace
     the dataset must call known_genes.cache_clear().
@@ -117,7 +121,8 @@ def known_genes():
 
 
 def sample_alleles():
-    """The sample searches with their function, for the sample buttons.
+    """
+    Sample searches with their function, for the sample buttons.
 
     Returns a list of {"name", "function"} dicts; a sample missing from the
     dataset is left out.
@@ -132,7 +137,8 @@ def sample_alleles():
 
 
 def gnomad_frequency(variant):
-    """PharmVar's gnomAD frequency for a variant as text, or "" if it has none.
+    """
+    PharmVar's gnomAD frequency for a variant as text, or "" if it has none.
 
     Four decimal places, or scientific notation below 0.0001 so rare variants
     do not show as 0.0000.
@@ -180,7 +186,8 @@ def build_record(allele):
 
 
 def add_validation(variants):
-    """Add cached VariantValidator results (GRCh38 and MANE transcript) to variants.
+    """
+    Add cached VariantValidator results (GRCh38 and MANE transcript) to variants.
 
     Reads the cache only, so a search never waits on VariantValidator; fill the
     cache with "warm_clinpgx_cache --variants". Returns how many variants have
@@ -253,7 +260,8 @@ def drug_guidelines(guidelines):
 
 
 def find_drug_annotations(allele_name):
-    """ClinPGx drug annotations for an allele such as "CYP2C19*2".
+    """
+    ClinPGx drug annotations for an allele such as "CYP2C19*2".
 
     Returns (main, more, unavailable): rows for Levels 1A to 2B, rows for
     weaker or unknown levels, and True if ClinPGx could not be searched.
@@ -311,7 +319,8 @@ def not_found_message(allele_name):
 
 
 def find_allele(query):
-    """Look up the allele typed into the search box.
+    """
+    Look up the allele typed into the search box.
 
     Returns (record, message). Record is a dict of display fields (see the
     module docstring) or None; message explains why there is no record and is
@@ -327,7 +336,10 @@ def find_allele(query):
     gene, allele = parsed
     genes = known_genes()
     if gene not in genes:
-        return None, f"{gene} is not in the PharmVar dataset. Genes available: {', '.join(genes)}."
+        return (
+            None,
+            f"{gene} is not in the PharmVar dataset. Genes available: {', '.join(genes)}.",
+        )
 
     found = pv.search_star(get_pharmvar_data(), f"{gene}{allele}")
     if found == "Un_available":

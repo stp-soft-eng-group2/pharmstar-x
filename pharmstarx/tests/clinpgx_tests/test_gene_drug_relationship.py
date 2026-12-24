@@ -4,39 +4,43 @@ import pytest
 from pgx_search_app.clinpgx import gene_drug_relationship
 from pgx_search_app.clinpgx.gene_drug_relationship import get_relationship
 
-#using monkeypatch to replace load_tsv function with fixture dataset
+
+# using monkeypatch to replace load_tsv function with fixture dataset
 @pytest.fixture
 def sample_relationship_dataset():
-    return[{
-        'Entity2_id': "PA123",
-        'Entity2_name': "omeprazole",
-        'Entity1_id': "PA001",
-        'Entity1_name': "ABC",
-        'Evidence': "VariantAnnotation,Guideline,SummaryAnnotation"
-    },
-    {
-        'Entity2_id': "PA456",
-        'Entity2_name': "clopidogrel",
-        'Entity1_id': "PA001",
-        'Entity1_name': "ABC",
-        'Evidence': "VariantAnnotation,Guideline,SummaryAnnotation"
-    },
-    {
-        'Entity2_id': "PA456",
-        'Entity2_name': "paracetamol",
-        'Entity1_id': "PA001",
-        'Entity1_name': "ABC",
-        'Evidence': "VariantAnnotation,SummaryAnnotation"
-    }]
+    return [
+        {
+            "Entity2_id": "PA123",
+            "Entity2_name": "omeprazole",
+            "Entity1_id": "PA001",
+            "Entity1_name": "ABC",
+            "Evidence": "VariantAnnotation,Guideline,SummaryAnnotation",
+        },
+        {
+            "Entity2_id": "PA456",
+            "Entity2_name": "clopidogrel",
+            "Entity1_id": "PA001",
+            "Entity1_name": "ABC",
+            "Evidence": "VariantAnnotation,Guideline,SummaryAnnotation",
+        },
+        {
+            "Entity2_id": "PA456",
+            "Entity2_name": "paracetamol",
+            "Entity1_id": "PA001",
+            "Entity1_name": "ABC",
+            "Evidence": "VariantAnnotation,SummaryAnnotation",
+        },
+    ]
+
 
 def test_happy_path(monkeypatch, sample_relationship_dataset):
-    #act in place of load_tsv function
+    # act in place of load_tsv function
     monkeypatch.setattr(
         "pgx_search_app.clinpgx.gene_drug_relationship.load_tsv",
-        lambda _:sample_relationship_dataset
+        lambda _: sample_relationship_dataset,
     )
 
-    test_result = get_relationship("clopidogrel","ABC")
+    test_result = get_relationship("clopidogrel", "ABC")
     print(test_result)
 
     assert test_result[0]["Gene_id"] == "PA001"
@@ -48,38 +52,39 @@ def test_no_match_results(monkeypatch, sample_relationship_dataset):
 
     monkeypatch.setattr(
         "pgx_search_app.clinpgx.gene_drug_relationship.load_tsv",
-        lambda _:sample_relationship_dataset
+        lambda _: sample_relationship_dataset,
     )
-    #drug does not match gene
-    test_result = get_relationship("warfarin","ABC")
-    #gene does not match drug
-    test_result_2 = get_relationship("clopidogrel","DEF")
+    # drug does not match gene
+    test_result = get_relationship("warfarin", "ABC")
+    # gene does not match drug
+    test_result_2 = get_relationship("clopidogrel", "DEF")
 
     assert test_result == []
-    assert test_result_2 == []    
+    assert test_result_2 == []
 
 
 def test_case_insensitive(monkeypatch, sample_relationship_dataset):
 
     monkeypatch.setattr(
         "pgx_search_app.clinpgx.gene_drug_relationship.load_tsv",
-        lambda _:sample_relationship_dataset
+        lambda _: sample_relationship_dataset,
     )
 
-    test_result = get_relationship("ClopidoGrel","AbC")
+    test_result = get_relationship("ClopidoGrel", "AbC")
     print(test_result)
 
     assert test_result[0]["Gene_id"] == "PA001"
 
+
 def test_no_guideline(monkeypatch, sample_relationship_dataset):
-    
+
     # match successful but no guideline
     monkeypatch.setattr(
         "pgx_search_app.clinpgx.gene_drug_relationship.load_tsv",
-        lambda _:sample_relationship_dataset
+        lambda _: sample_relationship_dataset,
     )
-    
-    test_result = get_relationship("paracetamol","ABC")
+
+    test_result = get_relationship("paracetamol", "ABC")
 
     assert test_result == []
 
@@ -100,15 +105,14 @@ def test_csv_error_is_propagated(monkeypatch):
         get_relationship("clopidogrel", "ABC")
 
 
-
 def test_output_structure(monkeypatch, sample_relationship_dataset):
-    
+
     monkeypatch.setattr(
         "pgx_search_app.clinpgx.gene_drug_relationship.load_tsv",
-        lambda _:sample_relationship_dataset
+        lambda _: sample_relationship_dataset,
     )
-    
-    test_result = get_relationship("Clopidogrel","ABC")
+
+    test_result = get_relationship("Clopidogrel", "ABC")
 
     print(test_result)
 
@@ -134,4 +138,3 @@ def test_relationship_index_is_reused_and_rebuilt(monkeypatch, sample_relationsh
     assert gene_drug_relationship._relationship_index(records) is not first
     assert get_relationship("codeine", "ABC")[0]["Chemical_name"] == " Codeine "
     assert get_relationship("clopidogrel", "ABC") == []
-

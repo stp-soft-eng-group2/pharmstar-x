@@ -111,11 +111,17 @@ def test_sub_allele_points_to_core_allele_for_drugs(client):
 
 
 def test_result_shows_drug_labels_and_guidelines(client, monkeypatch):
-    monkeypatch.setattr(clinpgx_service, "get_guidelines", lambda chemical_id, gene_id: [{
-        "source": "cpic",
-        "guideline_title": "Example CPIC guideline",
-        "literature_file": "https://example.test/cpic.pdf",
-    }])
+    monkeypatch.setattr(
+        clinpgx_service,
+        "get_guidelines",
+        lambda chemical_id, gene_id: [
+            {
+                "source": "cpic",
+                "guideline_title": "Example CPIC guideline",
+                "literature_file": "https://example.test/cpic.pdf",
+            }
+        ],
+    )
 
     response = client.post(HOME, {"allele": "CYP2C19*2"})
 
@@ -163,15 +169,19 @@ def test_variants_not_yet_validated_are_marked(client):
 def test_cached_validation_shows_grch38_and_mane_transcript(client, monkeypatch):
     from pgx_search_app.services import star_allele_lookup
 
-    monkeypatch.setattr(star_allele_lookup, "get_cached_validated_variant", lambda hgvs: {
-        "flag": "gene_variant",
-        "hgvs_genomic_grch38": "NC_000010.11:g.94781859G>A",
-        "hgvs_transcript_variant": "NM_000769.4:c.681G>A",
-        "transcript_url": "https://www.ncbi.nlm.nih.gov/nuccore/NM_000769.4",
-        "hgnc_id": "HGNC:2621",
-        "valid": True,
-        "warnings": [],
-    })
+    monkeypatch.setattr(
+        star_allele_lookup,
+        "get_cached_validated_variant",
+        lambda hgvs: {
+            "flag": "gene_variant",
+            "hgvs_genomic_grch38": "NC_000010.11:g.94781859G>A",
+            "hgvs_transcript_variant": "NM_000769.4:c.681G>A",
+            "transcript_url": "https://www.ncbi.nlm.nih.gov/nuccore/NM_000769.4",
+            "hgnc_id": "HGNC:2621",
+            "valid": True,
+            "warnings": [],
+        },
+    )
 
     response = client.post(HOME, {"allele": "CYP2C19*2"})
 
@@ -184,22 +194,30 @@ def test_cached_validation_shows_grch38_and_mane_transcript(client, monkeypatch)
 @pytest.mark.parametrize(
     "flag, shown, hidden",
     [
-        ("intergenic", ["NC_000010.11:g.94761900C&gt;T", "Outside the transcript"], "returned a warning"),
+        (
+            "intergenic",
+            ["NC_000010.11:g.94761900C&gt;T", "Outside the transcript"],
+            "returned a warning",
+        ),
         ("warning", ["VariantValidator returned a warning"], "Outside the transcript"),
     ],
 )
 def test_variants_without_a_transcript_explain_why(client, monkeypatch, flag, shown, hidden):
     from pgx_search_app.services import star_allele_lookup
 
-    monkeypatch.setattr(star_allele_lookup, "get_cached_validated_variant", lambda hgvs: {
-        "flag": flag,
-        "hgvs_genomic_grch38": "NC_000010.11:g.94761900C>T" if flag == "intergenic" else None,
-        "hgvs_transcript_variant": None,
-        "transcript_url": None,
-        "hgnc_id": "HGNC:2621",
-        "valid": False,
-        "warnings": ["TranscriptIdentificationWarning: no transcript overlaps"],
-    })
+    monkeypatch.setattr(
+        star_allele_lookup,
+        "get_cached_validated_variant",
+        lambda hgvs: {
+            "flag": flag,
+            "hgvs_genomic_grch38": "NC_000010.11:g.94761900C>T" if flag == "intergenic" else None,
+            "hgvs_transcript_variant": None,
+            "transcript_url": None,
+            "hgnc_id": "HGNC:2621",
+            "valid": False,
+            "warnings": ["TranscriptIdentificationWarning: no transcript overlaps"],
+        },
+    )
 
     response = client.post(HOME, {"allele": "CYP2C19*17"})
 
