@@ -86,9 +86,7 @@ def test_get_validated_variants_dedupes_and_keys_by_description(
     assert call_api.call_count == 1
 
 
-def test_get_validated_variants_stops_calling_api_after_failure(
-    call_api, col1a1_response, caplog
-):
+def test_get_validated_variants_stops_calling_api_after_failure(call_api, col1a1_response, caplog):
     cache_response("A", col1a1_response)
     cache_response("D", col1a1_response)
     call_api.side_effect = requests.ReadTimeout("slow")

@@ -64,9 +64,7 @@ def test_connect_outputs_combines_all_sources(sources):
     ]
     assert [variant["variantId"] for variant in result["Variants"]] == [1, 2, 3]
     assert result["ClinPGx info"]["star_allele"] == "cyp2c19*2"
-    assert sources["validator"] == [
-        ["NC_000010.11:g.94781859G>A", "NC_000010.11:g.94842866A>G"]
-    ]
+    assert sources["validator"] == [["NC_000010.11:g.94781859G>A", "NC_000010.11:g.94842866A>G"]]
     assert set(result["validated_variants"]) == {
         "NC_000010.11:g.94781859G>A",
         "NC_000010.11:g.94842866A>G",

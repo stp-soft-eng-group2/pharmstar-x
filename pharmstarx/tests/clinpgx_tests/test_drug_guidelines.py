@@ -11,7 +11,7 @@ class FakeResponse:
         self.status_code = status_code
 
     def raise_for_status(self):
-        #if API status 404 , no matching criteria
+        # if API status 404 , no matching criteria
         if self.status_code >= 400:
             raise requests.HTTPError(f"HTTP {self.status_code}")
 
@@ -25,15 +25,21 @@ def test_search_guidelines_happy_path(monkeypatch):
     def fake_get(*, params, **kwargs):
 
         calls.append((params, kwargs))
-        return FakeResponse({"data": [{
-            "id": "guideline-1",
-            "name": "Example guideline",
-            "literature": [{"_sameAs": "https://example.test/guideline.pdf"}],
-            "relatedChemicals": [],
-            "relatedGenes": [],
-        }]})
+        return FakeResponse(
+            {
+                "data": [
+                    {
+                        "id": "guideline-1",
+                        "name": "Example guideline",
+                        "literature": [{"_sameAs": "https://example.test/guideline.pdf"}],
+                        "relatedChemicals": [],
+                        "relatedGenes": [],
+                    }
+                ]
+            }
+        )
 
-    #fake API response
+    # fake API response
     monkeypatch.setattr(drug_guidelines.requests, "get", fake_get)
 
     result = get_guidelines("PA450704", "PA124")
@@ -45,6 +51,7 @@ def test_search_guidelines_happy_path(monkeypatch):
     assert len(calls) == 2
     assert calls[0][0]["relatedChemicals.accessionId"] == "PA450704"
     assert calls[0][0]["relatedGenes.accessionId"] == "PA124"
+
 
 def test_search_guidelines_fail(monkeypatch):
     # A server error (500) is unexpected = raise
@@ -60,22 +67,26 @@ def test_search_guidelines_fail(monkeypatch):
 
 def test_returns_available_guidelines_when_other_source_has_no_match(monkeypatch):
     # CPIC (no match),  DPWG (match)
-    responses = iter([
-        FakeResponse({}, status_code=404),
-        FakeResponse({"data": [{
-            "id": "guideline-1",
-            "name": "Example guideline",
-            "literature": [],
-            "relatedChemicals": [],
-            "relatedGenes": [],
-        }]}),
-    ])
-    # return the two responses in order, one for each source
-    monkeypatch.setattr(
-        drug_guidelines.requests,
-        "get",
-        lambda **_: next(responses)
+    responses = iter(
+        [
+            FakeResponse({}, status_code=404),
+            FakeResponse(
+                {
+                    "data": [
+                        {
+                            "id": "guideline-1",
+                            "name": "Example guideline",
+                            "literature": [],
+                            "relatedChemicals": [],
+                            "relatedGenes": [],
+                        }
+                    ]
+                }
+            ),
+        ]
     )
+    # return the two responses in order, one for each source
+    monkeypatch.setattr(drug_guidelines.requests, "get", lambda **_: next(responses))
 
     result = get_guidelines("PA450704", "PA125")
 
@@ -83,14 +94,11 @@ def test_returns_available_guidelines_when_other_source_has_no_match(monkeypatch
     assert [item["source"] for item in result] == ["dpwg"]
 
 
-def test_warns_and_returns_empty_when_both_sources_have_no_match(
-    monkeypatch,
-    caplog
-):
+def test_warns_and_returns_empty_when_both_sources_have_no_match(monkeypatch, caplog):
     calls = []
 
     def no_match(**kwargs):
-        #simulate no matching guidelines for each source
+        # simulate no matching guidelines for each source
         calls.append(kwargs)
         return FakeResponse({}, status_code=404)
 
@@ -109,13 +117,19 @@ def test_output_structure(monkeypatch):
     monkeypatch.setattr(
         drug_guidelines.requests,
         "get",
-        lambda **_: FakeResponse({"data": [{
-            "id": "guideline-2",
-            "name": "No linked article",
-            "literature": [],
-            "relatedChemicals": [],
-            "relatedGenes": [],
-        }]}),
+        lambda **_: FakeResponse(
+            {
+                "data": [
+                    {
+                        "id": "guideline-2",
+                        "name": "No linked article",
+                        "literature": [],
+                        "relatedChemicals": [],
+                        "relatedGenes": [],
+                    }
+                ]
+            }
+        ),
     )
 
     result = get_guidelines("PA450704", "PA124")
@@ -155,7 +169,11 @@ def test_guidelines_are_cached(monkeypatch, status_code):
 
 # failed requests are not cached, so the next search tries again
 def test_failed_guideline_request_is_not_cached(monkeypatch):
-    responses = [FakeResponse(status_code=500), FakeResponse({"data": []}), FakeResponse({"data": []})]
+    responses = [
+        FakeResponse(status_code=500),
+        FakeResponse({"data": []}),
+        FakeResponse({"data": []}),
+    ]
     monkeypatch.setattr(drug_guidelines.requests, "get", lambda **_: responses.pop(0))
 
     with pytest.raises(requests.HTTPError):

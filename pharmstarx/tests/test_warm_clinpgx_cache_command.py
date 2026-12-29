@@ -65,12 +65,16 @@ def test_reports_failures(clinpgx):
 
 
 def test_all_core_uses_every_core_allele(clinpgx, monkeypatch):
-    monkeypatch.setattr(command, "get_pharmvar_data", lambda: [
-        {"alleleName": "CYP2C19*2", "alleleType": "Core"},
-        {"alleleName": "CYP2C19*2.001", "alleleType": "Sub"},
-        {"alleleName": "rs111858276", "alleleType": ""},
-        {"alleleName": "CYP2D6*4", "alleleType": "Core"},
-    ])
+    monkeypatch.setattr(
+        command,
+        "get_pharmvar_data",
+        lambda: [
+            {"alleleName": "CYP2C19*2", "alleleType": "Core"},
+            {"alleleName": "CYP2C19*2.001", "alleleType": "Sub"},
+            {"alleleName": "rs111858276", "alleleType": ""},
+            {"alleleName": "CYP2D6*4", "alleleType": "Core"},
+        ],
+    )
 
     run("--all-core")
 
@@ -94,11 +98,13 @@ def validator(monkeypatch):
 def test_variants_option_validates_defining_variants(clinpgx, validator):
     out, err = run("CYP2C19*2", "--variants")
 
-    assert validator[1] == [[
-        "NC_000010.10:g.96541616G>A",
-        "NC_000010.11:g.94775367A>G",
-        "NC_000010.11:g.94842866A>G",
-    ]]
+    assert validator[1] == [
+        [
+            "NC_000010.10:g.96541616G>A",
+            "NC_000010.11:g.94775367A>G",
+            "NC_000010.11:g.94842866A>G",
+        ]
+    ]
     assert "CYP2C19*2: 3 of 3 variants validated" in out
     assert "Warmed 1 of 1 alleles." in out
     assert err == ""

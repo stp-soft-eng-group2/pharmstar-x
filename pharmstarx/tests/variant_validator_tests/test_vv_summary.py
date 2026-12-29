@@ -46,8 +46,7 @@ def test_summary_falls_back_to_db_xref_hgnc(col1a1_response):
 
 def test_summary_of_warning_response_is_invalid():
     warning = (
-        "NC_000017.10:g.1A>G: Variant reference (A) does not agree with "
-        "reference sequence (G)"
+        "NC_000017.10:g.1A>G: Variant reference (A) does not agree with reference sequence (G)"
     )
     response = {
         "flag": "warning",

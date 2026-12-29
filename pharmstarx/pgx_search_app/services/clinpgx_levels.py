@@ -1,10 +1,11 @@
-"""ClinPGx evidence levels and drug label PGx levels, with their meanings.
+"""
+ClinPGx evidence levels and drug label PGx levels, with their meanings.
 
 Each summary annotation has a level of evidence from 1A to 4. ClinPGx groups
 them as High (1A, 1B), Moderate (2A, 2B), Low (3) and Unsupported (4).
 Each drug label has a PGx level, from Testing Required to Criteria Not Met.
 
-The descriptions are ClinPGx's definitions for the results page and are shown 
+The descriptions are ClinPGx's definitions for the results page and are shown
 with a link to ClinPGx.
 """
 
@@ -73,7 +74,7 @@ PGX_LEVEL_DESCRIPTIONS = {
         "Genes/proteins/variants or metabolizer phenotypes do not affect a drug's "
         "efficacy, dosage, metabolism or toxicity. Or, the label states that particular "
         "variants or phenotypes affect a drug's efficacy, dosage, metabolism or toxicity, "
-        "but this effect is not \"clinically significant\"."
+        'but this effect is not "clinically significant".'
     ),
     "Criteria Not Met": "Does not meet the criteria for other PGx Levels.",
     NO_PGX_LEVEL: "ClinPGx gives no PGx level for this label.",
@@ -88,17 +89,18 @@ def evidence_group(level):
 
 
 def pgx_level(level):
-    """The label's PGx level as shown, with a blank level as "Not stated"."""
+    """Label's PGx level as shown, with a blank level as "Not stated"."""
     return level.strip() or NO_PGX_LEVEL
 
 
 def pgx_level_description(level):
-    """What a PGx level means, or "" for a level we do not know."""
+    """PGx level meaning, or "" for a level we do not know."""
     return PGX_LEVEL_DESCRIPTIONS.get(level, "")
 
 
 def evidence_legend():
-    """Evidence groups for the legend, strongest first.
+    """
+    Evidence groups for the legend, strongest first.
 
     Returns [{"group": "High", "levels": ["1A", "1B"]}, ...].
     """
@@ -109,7 +111,8 @@ def evidence_legend():
 
 
 def pgx_legend():
-    """PGx levels for the legend, strongest first, ending with "Not stated".
+    """
+    PGx levels for the legend, strongest first, ending with "Not stated".
 
     Returns [{"level": "Testing Required", "description": "..."}, ...].
     """
