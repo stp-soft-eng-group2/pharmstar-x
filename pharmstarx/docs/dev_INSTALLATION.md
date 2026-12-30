@@ -537,3 +537,114 @@ For Docker, map host port 8001 to container port 8000:
 docker run --rm --env-file .env -p 8001:8000 \
   -v "$PWD:/app" pharmstarx
 ```
+
+
+
+
+### How searches stay fast
+
+Each source is slow the first time, so the page relies on caches (the persistent cache in `.cache/django`, see [VariantValidator service](#variantvalidator-service)):
+
+- **PharmVar and ClinPGx files** are read once per process. The first search after starting the server takes about 2 to 3 seconds; later ones well under a second.
+- **ClinPGx guidelines** come from the ClinPGx API, one request per drug, and are cached for 7 days (`CLINPGX_GUIDELINE_CACHE_TTL`). The first search for an allele with many drugs can take 10 to 20 seconds. If the API does not respond, the drug shows "Some guidelines could not be checked".
+- **VariantValidator** takes 5 to 40 seconds per uncached variant, so the page **never calls it**: it only reads cached results. Variants not yet validated show "Not checked yet", and the HGNC ID shows "-" until one variant of the allele is validated. A variant outside the transcript, such as the CYP2C19*17 promoter variant, shows its GRCh38 position and "Outside the transcript"; one VariantValidator could not interpret shows "VariantValidator returned a warning" (hover for the reason).
+
+Warm the caches after deploying or clearing them:
+
+```bash
+cd pharmstarx
+
+# ClinPGx guidelines for the sample alleles
+python manage.py warm_clinpgx_cache
+
+# Also validate their defining variants with VariantValidator
+python manage.py warm_clinpgx_cache --variants
+
+# Named alleles, or every core allele (831; slow the first time)
+python manage.py warm_clinpgx_cache CYP2C19*3 CYP2D6*10 --variants
+python manage.py warm_clinpgx_cache --all-core
+```
+
+Sub-alleles can have many variants (CYP2D6*4.001 has 37), so `--all-core --variants` runs for hours. It can be stopped and run again: what is already cached is not fetched again.
+
+### Known limitations
+
+- **DPYD cannot be searched.** PharmVar names its 468 DPYD alleles by rsID (e.g. `rs3918290`), not `GENE*N`, and the search box only accepts star alleles.
+- **Legacy names are not recognised.** Names such as `CYP2D6*2A` or `DPYD*2A` are not PharmVar allele names, so they are rejected as invalid input.
+- **ClinPGx annotates core alleles.** A sub-allele such as `CYP2D6*4.001` usually has no drug annotations; the page suggests searching the core allele.
+- **The local PharmVar file is a snapshot.** Newer alleles are only found with the [PharmVar live search](#pharmvar-live-search) switched on.
+- **gnomAD frequency** is PharmVar's copy: one overall figure, with no population breakdown or gnomAD version.
+
+
+## VariantValidator service
+
+`pgx_search_app/services/variant_validator.py` validates HGVS genomic descriptions on RefSeq chromosome (NC_) references, such as `NC_000017.10:g.48275363C>A` from PharmVar, through the Shaipup-hosted [VariantValidator](https://variantvalidator.org) API. The full API response is cached, so each variant is only sent to the API once.
+
+### Configuration
+
+Put these in `pharmstarx/.env` (next to `manage.py`). Only the credentials are required.
+
+| Setting | Default | Purpose |
+|---|---|---|
+| `VARIANT_VALIDATOR_EMAIL` | none | Shaipup account email |
+| `VARIANT_VALIDATOR_PASSWORD` | none | Shaipup account password |
+| `DJANGO_CACHE_DIR` | `pharmstarx/.cache/django` | Where the persistent cache is stored |
+| `VARIANT_VALIDATOR_CACHE_TTL` | `2592000` (30 days) | How long a validated variant is kept |
+| `VARIANT_VALIDATOR_MISSING_CACHE_TTL` | `600` (10 minutes) | How long an empty result is kept before asking again |
+| `VARIANT_VALIDATOR_AUTH_CACHE_TTL` | `518400` (6 days) | How long login tokens are kept |
+| `VARIANT_VALIDATOR_CONNECT_TIMEOUT` | `5` | Seconds to wait for a connection |
+| `VARIANT_VALIDATOR_READ_TIMEOUT` | `45` | Seconds to wait for a response |
+| `VARIANT_VALIDATOR_MAX_RETRIES` | `1` | Extra attempts after a timeout, connection error or HTTP 429/502/503/504 |
+| `VARIANT_VALIDATOR_RETRY_BACKOFF` | `2` | Seconds before the first retry; doubles for each further retry |
+
+The cache uses [diskcache](https://grantjenks.com/docs/diskcache/), so it is shared by the development server, workers and management commands on the same machine. Do not put `DJANGO_CACHE_DIR` on a network drive.
+
+### Management command and cache warm-up
+
+`validate_variants` prints the full API response as JSON. It uses the same cache as the views when given the same build as `genome_build_for` (GRCh37 for `NC_0000NN` GRCh37 accessions, otherwise GRCh38).
+
+```bash
+cd pharmstarx
+
+# One variant
+python manage.py validate_variants --variant "NC_000017.10:g.48275363C>A" --genome-build GRCh37
+
+# Several variants from a JSON list of {"description": ..., "genome_build": ...}
+python manage.py validate_variants --input variants.json
+```
+
+To warm the cache with every HGVS genomic (NC_) description in the PharmVar dataset (about 3,800), write them to a file and pass it to the command. Do not commit the file.
+
+```bash
+python -c "import json; from pgx_search_app.services.variant_summary import genome_build_for; d=json.load(open('pgx_search_app/data/pharmvar_dataset.json')); descriptions=sorted({v['hgvs'] for a in d for v in (a.get('variants') or []) if (v.get('hgvs') or '').startswith('NC_')}); json.dump([{'description': c, 'genome_build': genome_build_for(c)} for c in descriptions], open('pharmvar_hgvs_genomic.json', 'w'), indent=2)"
+python manage.py validate_variants --input pharmvar_hgvs_genomic.json > /dev/null
+```
+
+For the variants of particular alleles, `warm_clinpgx_cache --variants` (see [How searches stay fast](#how-searches-stay-fast)) is simpler.
+
+An uncached variant can take up to 30 seconds, so a full warm-up runs for many hours. The command stops at the first error, but everything validated before it stays cached, so running it again carries on where it stopped.
+
+To clear the cache (results and login tokens):
+
+```bash
+python manage.py shell -c "from django.core.cache import cache; cache.clear()"
+```
+
+## PharmVar live search
+
+Searches use the local PharmVar dataset (`pgx_search_app/data/pharmvar_dataset.json`). An allele added to PharmVar after that file was downloaded is only found if the live PharmVar search is switched on. It is off by default.
+
+When it is on and an allele is not in the local file, the app downloads every allele from the PharmVar API. The first such search can take up to a minute. The download is cached for a day, so later searches for any missing allele are instant. If PharmVar fails, it is not tried again for 5 minutes, so searches do not each wait for a timeout.
+
+The search page says which case applies: live search switched off, live search not working, or not found locally or live.
+
+Put these in `pharmstarx/.env`:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PHARMVAR_API_FALLBACK` | `false` | `true` to search PharmVar live for alleles missing from the local file |
+| `PHARM_VAR_API_KEY` | none | PharmVar API key; live search stays off without it |
+| `PHARMVAR_API_CONNECT_TIMEOUT` | `5` | Seconds to wait for a connection |
+| `PHARMVAR_API_READ_TIMEOUT` | `60` | Seconds to wait for the download |
+| `PHARMVAR_API_CACHE_TTL` | `86400` (1 day) | How long the download is kept |
+| `PHARMVAR_API_RETRY_AFTER` | `300` (5 minutes) | How long to wait after a failure before asking PharmVar again |

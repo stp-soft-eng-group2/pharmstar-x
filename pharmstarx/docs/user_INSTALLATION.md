@@ -305,6 +305,20 @@ coverage of application source code. Run:
 python -m pytest
 ```
 
+#### Initialising the app
+
+This step will warm cache output for ClinPGX and VariantValidator as API calling is
+needed to run this app, initialising at the start before running the application will
+ensure the app works smoothly. This step may take awhile but it only need to be run once.
+
+Note: Cache is only valid for 30 days, which means after that you would need to run the
+code below again
+
+```bash
+python manage.py warm_clinpgx_cache --all-core
+```
+
+
 #### Run the application
 
 ```bash
