@@ -1,4 +1,5 @@
-"""Connect PharmVar, ClinPGx, and VariantValidator outputs into final_output.
+"""
+Connect PharmVar, ClinPGx, and VariantValidator outputs into final_output.
 
 Notes
 -----
@@ -6,7 +7,9 @@ Alleles missing from the local JSON dataset are searched in the PharmVar
 REST API only when PHARMVAR_API_FALLBACK is true and PHARM_VAR_API_KEY is
 set (see pharmvar_parser.search_pharmvar_api). VariantValidator credentials
 are required in the environment to validate variants.
+
 """
+
 import json
 import logging
 from functools import cache
@@ -22,7 +25,8 @@ PHARMVAR_DATASET_PATH = "data/pharmvar_dataset.json"
 
 @cache
 def get_pharmvar_data():
-    """Load the PharmVar dataset on first use and keep it for the process.
+    """
+    Load the PharmVar dataset on first use and keep it for the process.
 
     Returns
     -------
@@ -33,12 +37,14 @@ def get_pharmvar_data():
     -----
     Loading takes about a second and 200+ MB, so it is not done at import
     time.
+
     """
     return pv.data_load(PHARMVAR_DATASET_PATH)
 
 
 def connect_outputs(allele):
-    """Connect PharmVar, ClinPGx, and VariantValidator outputs into final_output.
+    """
+    Connect PharmVar, ClinPGx, and VariantValidator outputs into final_output.
 
     An allele not found in PharmVar returns every section as "Un_available"
     without calling ClinPGx or VariantValidator. In "validated_variants", a
@@ -54,8 +60,9 @@ def connect_outputs(allele):
     final_output : dict
         Dictionary containing the final_output entries for allele metadata,
         variants, ClinPGx info, variant validator info, and references.
+
     """
-    #empty dict for information to be added to
+    # empty dict for information to be added to
     final_output = {}
 
     allele_data = pv.search_star(get_pharmvar_data(), allele)
@@ -83,7 +90,7 @@ def connect_outputs(allele):
         "references",
     )
     # adds the general pharm_var allele data to final output
-    final_output["Allele Metadata"] = filter[0:5] 
+    final_output["Allele Metadata"] = filter[0:5]
     # adds filtered pharm_var variant information to final output
     final_output["Variants"] = pv.variant_filtered(filter)
 

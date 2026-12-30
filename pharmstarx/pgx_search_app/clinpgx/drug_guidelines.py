@@ -1,8 +1,8 @@
 """
-This module uses ClinPGX guidelineAnnotation API 
-to extract guideline pdf file related to the drug
-and the gene.
-Input: chemical/drug ID and Gene ID obtained from 
+Use ClinPGX guidelineAnnotation API to extract guideline pdf file related
+to the drug and the gene.
+
+Input: chemical/drug ID and Gene ID obtained from
 var_drug_relationship.py
 and outputs:
         'guideline_id'
@@ -10,7 +10,7 @@ and outputs:
         'literature'
         'source'
         'relatedChemicals'
-        'relatedGenes'
+        'relatedGenes'.
 
 """
 
@@ -24,12 +24,13 @@ logger = logging.getLogger(__name__)
 
 GUIDELINE_CACHE_KEY = "clinpgx:guidelines:{chemical_id}:{gene_id}"
 
+
 def get_guidelines(chemical_id, gene_id):
     """
-    This function creates a guideline list of guideline information
+    Create a guideline list of guideline information
     from an api GET request from ClinPGX database
     from CPIC and DPWG guidelines
-    for drug-chemical relationship
+    for drug-chemical relationship.
 
     Results, including "no guidelines", are cached for
     settings.CLINPGX_GUIDELINE_CACHE_TTL seconds. Failed requests still raise
@@ -45,30 +46,22 @@ def get_guidelines(chemical_id, gene_id):
     guideline_list = []
 
     url = "https://api.clinpgx.org/v1/data/guidelineAnnotation"
-    
-    sources = ["cpic" , "dpwg"]    
-    
-    #loops through each source
+
+    sources = ["cpic", "dpwg"]
+
+    # loops through each source
     for source in sources:
-        
         params = {
             "source": source,
             "relatedChemicals.accessionId": chemical_id,
             "relatedGenes.accessionId": gene_id,
-            "view": "base"
+            "view": "base",
         }
-        
-        headers = {
-            "accept" : "*/*"
-        }
-    
+
+        headers = {"accept": "*/*"}
+
         try:
-            response = requests.get(
-                url=url,
-                params=params,
-                headers=headers,
-                timeout=30
-            )
+            response = requests.get(url=url, params=params, headers=headers, timeout=30)
             # this logs info level if no match response from a source
             # but wont raise error and stop process
             if response.status_code == 404:
@@ -76,7 +69,7 @@ def get_guidelines(chemical_id, gene_id):
                     "No %s guidelines match chemical %s and gene %s",
                     source.upper(),
                     chemical_id,
-                    gene_id
+                    gene_id,
                 )
                 continue
 
@@ -84,34 +77,34 @@ def get_guidelines(chemical_id, gene_id):
 
             data = response.json()
 
-        #this raises except for other errors than 404
+        # this raises except for other errors than 404
         except requests.RequestException:
             logger.exception(
-                "ClinPGx guideline request failed for: %s and %s",
-                chemical_id,
-                gene_id
+                "ClinPGx guideline request failed for: %s and %s", chemical_id, gene_id
             )
             raise
 
-        #had ai fix an error if file returns empty url, added a loop, if not return[]
-        for record in data['data']:
+        # had ai fix an error if file returns empty url, added a loop, if not return[]
+        for record in data["data"]:
             literature_file = next(
                 (
-                    literature.get('_sameAs')
-                    for literature in (record.get('literature') or [])
-                    if literature.get('_sameAs')
+                    literature.get("_sameAs")
+                    for literature in (record.get("literature") or [])
+                    if literature.get("_sameAs")
                 ),
-                None
+                None,
             )
-            guideline_list.append({
-                'source': source,
-                'guideline_id': record['id'],
-                'guideline_title': record['name'],
-                'literature_file': literature_file,
-                'related_drug': record['relatedChemicals'],
-                'related_gene': record['relatedGenes']
-            })
-    
+            guideline_list.append(
+                {
+                    "source": source,
+                    "guideline_id": record["id"],
+                    "guideline_title": record["name"],
+                    "literature_file": literature_file,
+                    "related_drug": record["relatedChemicals"],
+                    "related_gene": record["relatedGenes"],
+                }
+            )
+
     if guideline_list:
         logger.info("API request successfully obtained guideline records")
     else:
@@ -119,10 +112,8 @@ def get_guidelines(chemical_id, gene_id):
         logger.warning(
             "No CPIC or DPWG guidelines found for chemical %s and gene %s",
             chemical_id,
-            gene_id
+            gene_id,
         )
 
     cache.set(cache_key, guideline_list, settings.CLINPGX_GUIDELINE_CACHE_TTL)
     return guideline_list
-
-

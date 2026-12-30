@@ -58,7 +58,8 @@ def _request_timeout():
 
 
 def _post_with_retry(url, **kwargs):
-    """POST, retrying transient failures (timeouts, connection errors, 429/5xx).
+    """
+    POST, retrying transient failures (timeouts, connection errors, 429/5xx).
 
     The VariantValidator POST only reads data, so repeating it is safe. Other
     HTTP errors, including 401/403, are raised at once so the caller can
@@ -66,7 +67,7 @@ def _post_with_retry(url, **kwargs):
     """
     max_retries = max(0, int(getattr(settings, "VARIANT_VALIDATOR_MAX_RETRIES", 1)))
     backoff = max(0.0, float(getattr(settings, "VARIANT_VALIDATOR_RETRY_BACKOFF", 2)))
-    
+
     for attempt in range(max_retries + 1):
         try:
             response = requests.post(url, timeout=_request_timeout(), **kwargs)
@@ -83,7 +84,7 @@ def _post_with_retry(url, **kwargs):
 
 
 def get_initial_tokens(email, password):
-    """Gets the initial ID Token, Refresh Token, and Session Cookie."""
+    """Get the initial ID Token, Refresh Token, and Session Cookie."""
     credentials = f"{email}:{password}"
     encoded_credentials = base64.b64encode(credentials.encode()).decode()
     headers = {"Authorization": f"Basic {encoded_credentials}"}
@@ -95,15 +96,13 @@ def get_initial_tokens(email, password):
     refresh_token = response.json().get("refreshToken")
     session_cookie = response.cookies.get("session")
     if not id_token or not refresh_token:
-        raise VariantValidatorError(
-            "VariantValidator authentication response was incomplete."
-        )
+        raise VariantValidatorError("VariantValidator authentication response was incomplete.")
 
     return id_token, refresh_token, session_cookie
 
 
 def refresh_id_token(refresh_token, session_cookie):
-    """Uses the Refresh Token to get a new ID Token."""
+    """Use the Refresh Token to get a new ID Token."""
     headers = {"Authorization": f"Bearer {refresh_token}"}
     cookies = {"session": session_cookie} if session_cookie else None
 
@@ -121,7 +120,7 @@ def refresh_id_token(refresh_token, session_cookie):
 
 
 def call_algorithm_api(id_token, algorithm_url, payload, session_cookie):
-    """Calls the target algorithm API with the ID Token."""
+    """Call the target algorithm API with the ID Token."""
     headers = {
         "Authorization": f"Bearer {id_token}",
         "Content-Type": "application/json",
@@ -143,15 +142,11 @@ def _cache_ttl(name, default):
 
 def _normalize_variant(variant):
     if not isinstance(variant, dict):
-        raise ValueError(
-            "Each variant must be an object with description and genome_build."
-        )
+        raise ValueError("Each variant must be an object with description and genome_build.")
     description = variant.get("description", variant.get("variant_description"))
     if isinstance(description, list):
         if len(description) != 1:
-            raise ValueError(
-                "Each variant must contain exactly one variant description."
-            )
+            raise ValueError("Each variant must contain exactly one variant description.")
         description = description[0]
     genome_build = variant.get("genome_build")
     if not isinstance(description, str) or not description.strip():
@@ -191,11 +186,7 @@ def _refresh_auth_state(state):
     response = requests.get(
         REFRESH_URL,
         headers={"Authorization": f"Bearer {state['refresh_token']}"},
-        cookies=(
-            {"session": state["session_cookie"]}
-            if state.get("session_cookie")
-            else None
-        ),
+        cookies=({"session": state["session_cookie"]} if state.get("session_cookie") else None),
         timeout=_request_timeout(),
     )
     response.raise_for_status()
@@ -258,9 +249,7 @@ def _get_auth_state(force_refresh=False):
             cache.set(
                 AUTH_CACHE_KEY,
                 state,
-                timeout=_cache_ttl(
-                    "VARIANT_VALIDATOR_AUTH_CACHE_TTL", 6 * 24 * 60 * 60
-                ),
+                timeout=_cache_ttl("VARIANT_VALIDATOR_AUTH_CACHE_TTL", 6 * 24 * 60 * 60),
             )
             return state
         finally:
@@ -269,7 +258,8 @@ def _get_auth_state(force_refresh=False):
 
 
 def validate_variants(variants):
-    """Validate variant descriptions, reusing cached per-variant API responses.
+    """
+    Validate variant descriptions, reusing cached per-variant API responses.
 
     Each input item requires description (or variant_description) and
     genome_build. Results are returned in the same order as the inputs.
@@ -309,18 +299,14 @@ def validate_variants(variants):
             )
 
         if not isinstance(response_data, dict):
-            raise VariantValidatorError(
-                "VariantValidator returned an unexpected response format."
-            )
+            raise VariantValidatorError("VariantValidator returned an unexpected response format.")
         ttl_setting = (
             "VARIANT_VALIDATOR_CACHE_TTL"
             if _has_variant_result(response_data)
             else "VARIANT_VALIDATOR_MISSING_CACHE_TTL"
         )
         default_ttl = (
-            30 * 24 * 60 * 60
-            if ttl_setting == "VARIANT_VALIDATOR_CACHE_TTL"
-            else 10 * 60
+            30 * 24 * 60 * 60 if ttl_setting == "VARIANT_VALIDATOR_CACHE_TTL" else 10 * 60
         )
         cache.set(key, response_data, timeout=_cache_ttl(ttl_setting, default_ttl))
         result_by_key[key] = response_data
@@ -341,7 +327,8 @@ def _variant_request(hgvs_genomic):
 
 
 def get_validated_variant(hgvs_genomic):
-    """Validate one HGVS genomic description (e.g. NC_000017.10:g.48275363C>A).
+    """
+    Validate one HGVS genomic description (e.g. NC_000017.10:g.48275363C>A).
 
     It is sent with the build of its chromosome accession (genome_build_for),
     and the flat record gives its GRCh38 locus and MANE Select transcript.
@@ -363,7 +350,8 @@ def get_validated_variant(hgvs_genomic):
 
 
 def get_cached_validated_variant(hgvs_genomic):
-    """The flat record for a description already validated, or None.
+    """
+    Flat record for a description already validated, or None.
 
     Never calls the API, so it is safe in a view: use it to show results that
     a warm-up command or an earlier search has cached.
@@ -375,7 +363,8 @@ def get_cached_validated_variant(hgvs_genomic):
 
 
 def get_validated_variants(hgvs_genomic_list):
-    """Validate several HGVS genomic descriptions (see get_validated_variant).
+    """
+    Validate several HGVS genomic descriptions (see get_validated_variant).
 
     Returns {hgvs_genomic: record or None}. Duplicates are validated once.
     After the first failure, the remaining descriptions are answered from the
@@ -386,9 +375,7 @@ def get_validated_variants(hgvs_genomic_list):
         raise ValueError(
             "Pass a list of HGVS genomic descriptions; use get_validated_variant for one."
         )
-    descriptions = list(
-        dict.fromkeys(_clean_hgvs_genomic(item) for item in hgvs_genomic_list)
-    )
+    descriptions = list(dict.fromkeys(_clean_hgvs_genomic(item) for item in hgvs_genomic_list))
 
     results = {}
     api_available = True
@@ -399,9 +386,7 @@ def get_validated_variants(hgvs_genomic_list):
                 results[hgvs_genomic] = get_validated_variant(hgvs_genomic)
                 continue
             except VariantValidatorError as error:
-                logger.warning(
-                    "VariantValidator unavailable at %s: %s", hgvs_genomic, error
-                )
+                logger.warning("VariantValidator unavailable at %s: %s", hgvs_genomic, error)
                 api_available = False
         results[hgvs_genomic] = get_cached_validated_variant(hgvs_genomic)
     return results
@@ -418,7 +403,8 @@ if __name__ == "__main__":  # pragma: no cover
     print("Initial ID Token obtained.")
 
     # You would typically check the expiry of the id_token before using it.
-    # If expired, use new_id_token = refresh_id_token(refresh_token, session_cookie) to get a new one.
+    # If expired, use new_id_token = refresh_id_token(refresh_token, session_cookie)
+    # to get a new one.
 
     algorithm_payload = [
         {

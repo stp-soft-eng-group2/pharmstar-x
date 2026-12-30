@@ -13,9 +13,12 @@ from requests.exceptions import RequestException
 
 
 class Command(BaseCommand):
+    """Validate variants through Shaipup VariantValidator."""
+
     help = "Validate variants through Shaipup VariantValidator."
 
     def add_arguments(self, parser):
+        """Add arguments to Command."""
         parser.add_argument(
             "--variant",
             action="append",
@@ -37,11 +40,10 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        """Handle for args and options."""
         if options["input"]:
             if options["variants"] or options["genome_builds"]:
-                raise CommandError(
-                    "Use either --input or --variant/--genome-build options."
-                )
+                raise CommandError("Use either --input or --variant/--genome-build options.")
             try:
                 source = (
                     open(options["input"], encoding="utf-8")
@@ -59,7 +61,7 @@ class Command(BaseCommand):
             genome_builds = options["genome_builds"] or []
             if not descriptions or len(descriptions) != len(genome_builds):
                 raise CommandError(
-                    "Provide matching repeated --variant and --genome-build options, or use --input."
+                    "Provide matching repeated --variant & --genome-build options, or use --input."
                 )
             variants = [
                 {"description": description, "genome_build": genome_build}

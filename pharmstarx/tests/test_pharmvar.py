@@ -14,6 +14,7 @@ def test_file_not_found():
     with pytest.raises(FileNotFoundError):
         pv.data_load("data/missing_file.json")
 
+
 def test_search_star_finds_case_insensitive_input():
     dataset = [{"alleleName": "CYP2C19*2"}]
 
