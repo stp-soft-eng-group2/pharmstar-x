@@ -1,5 +1,36 @@
-# pharmstar-x
-Pharmacogenomics Star Allele Search Tool for Clinical Scientist
+# Pharmstarx
+
+## Description
+Pharmstarx is a pharmagenomics starallele search tool. It is a web-based application
+to help clinical scientist and researchers to query a star-allele and obtain
+relevant star-allele variant information and pharmacogenomics information.
+
+This tool only requires an input of a star-allele format such as "CYP2C19*2"
+This tool will output:
+- 
+
+
+Repository of application is available at https://github.com/stp-soft-eng-group2/pharmstar-x
+
+## Features
+
+
+
+Note:  Pharmstarx is a developing tool with future plans to improve its service. This first iteration
+of the tool allows for standard star-allele formatting of "CYP2C19*1" and not "CYP2C19*1.004". We also
+intend to add an internal database to _____________ . Developers who are interested in collaboration and
+modify codebase can view detailed Pharmstarx documentation at ____
+
+---
+
+# Table of contents
+
+## Prerequisites
+## How to Install
+## How to Use the app
+## Technical info of project
+## Development and Testing
+## License
 
 
 ## Prerequisites

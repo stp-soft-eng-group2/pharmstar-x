@@ -1,17 +1,26 @@
-# Welcome to MkDocs
+# Welcome to Pharmstarx
 
-For full documentation visit [mkdocs.org](https://www.mkdocs.org).
+This webpage contains the documentation for Pharmstarx tool
 
-## Commands
+Pharmstarx is a pharmagenomics starallele search tool. It is a web-based application
+to help clinical scientist and researchers to query a star-allele and obtain
+relevant star-allele variant information and pharmacogenomics information.
 
-* `mkdocs new [dir-name]` - Create a new project.
-* `mkdocs serve` - Start the live-reloading docs server.
-* `mkdocs build` - Build the documentation site.
-* `mkdocs -h` - Print help message and exit.
+This tool only requires an input of a star-allele format such as "CYP2C19*2"
+This tool will output:
+- 
 
-## Project layout
 
-    mkdocs.yml    # The configuration file.
-    docs/
-        index.md  # The documentation homepage.
-        ...       # Other markdown pages, images and other files.
+
+
+Repository of application is available at https://github.com/stp-soft-eng-group2/pharmstar-x
+
+
+## Table of Contents
+
+    Installation Guide      # How to install application on your local device
+        - User Installation
+        - Developer Installation
+    User Guide    # How to use the application after installation
+    Technical Guide     # Project structure and detailed information
+
