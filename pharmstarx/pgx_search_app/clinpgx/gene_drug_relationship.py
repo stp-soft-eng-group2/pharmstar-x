@@ -1,7 +1,10 @@
 """
-Fetches relationship between gene and drug using
-input of gene and drug name and
-outputs the relevant IDs and type of evidence.
+Fetches relationship between gene and drug.
+
+input: gene and drug name and,
+
+output: the relevant IDs and type of evidence.
+
 The drug/chemical ID is used to find guideline information and link.
 """
 
@@ -17,16 +20,27 @@ _index_cache = {"records": None, "index": {}}
 
 def _relationship_index(relationship_records):
     """
-    Group relationship records by (gene, drug), both lowercased and stripped.
+    Group relationship records by lowercase gene and drug names.
 
-    Scanning all 258,000 rows once per drug made a search take seconds, so the
-    rows are grouped once and looked up after that. load_tsv returns the same
-    list each time, so the index is only rebuilt if the list changes (as it
-    does in tests that replace load_tsv).
+    Parameters
+    ----------
+    relationship_records : list of dict
+        Records loaded from "relationships.tsv".
+
+    Returns
+    -------
+    dict
+        Records grouped by the normalized "(gene, drug)" tuple.
+
+    Notes
+    -----
+    The index is rebuilt only when the supplied record list changes.
+
     """
     if _index_cache["records"] is not relationship_records:
         index = {}
         for record in relationship_records:
+            # normalise TSV names remove capitalization and surrounding spaces
             key = (
                 record["Entity1_name"].strip().lower(),
                 record["Entity2_name"].strip().lower(),
@@ -39,9 +53,25 @@ def _relationship_index(relationship_records):
 
 def get_relationship(drug_name, gene_name):
     """
-    Extracts information from the ClinPGX database
-    and outputs the related drug and name ID and evidence type
-    filtered to just Guideline.
+    Get guideline relationship records for a drug and gene.
+
+    Parameters
+    ----------
+    drug_name : str
+        Drug or chemical name.
+    gene_name : str
+        Gene name.
+
+    Returns
+    -------
+    list of dict
+        Guideline relationships containing gene and chemical identifiers.
+
+    Raises
+    ------
+    csv.Error
+        If "relationships.tsv" cannot be parsed.
+
     """
     logger.info("Obtaining relationship records of gene and chemical to get guideline records..")
     try:

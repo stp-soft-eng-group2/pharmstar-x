@@ -38,13 +38,26 @@ logger = logging.getLogger(__name__)
 
 def get_clinpgx_data(star_allele, include_guidelines=True):
     """
-    Run all the individual clinpgx modules as 'an API request response'
-    and collates the relevant information for one star allele
-    into json formatted file.
+    Collect ClinPGX information for a star allele.
 
-    With include_guidelines=False the relationships file and the guideline
-    API are skipped, which makes the call much faster; "guidelines" is then
-    None (not checked) rather than [] (none found).
+    Parameters
+    ----------
+    star_allele : str
+        Star allele to search, for example "CYP2C19*3".
+    include_guidelines : bool, optional
+        Whether to include relationship and guideline API results. When false,
+        guideline data are omitted and relationship/API calls are skipped.
+
+    Returns
+    -------
+    dict
+        ClinPGX summary data containing the star allele and variant summaries.
+
+    Raises
+    ------
+    ValueError
+        If star_allele is not in a valid gene-star allele format.
+
     """
     logger.info("Creating ClinPGX dictionary..")
     # creates the dictionary output format
@@ -61,6 +74,7 @@ def get_clinpgx_data(star_allele, include_guidelines=True):
 
     for record in variant_summary_records:
         logger.info("Obtaining drug variant info...")
+        # Keep the API-facing summary separate from raw TSV field names.
         clean_summary = {
             "drug": record["Drug(s)"],
             "level_of_evidence": record["Level of Evidence"],

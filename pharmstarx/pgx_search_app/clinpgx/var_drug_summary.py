@@ -25,9 +25,23 @@ logger = logging.getLogger(__name__)
 
 def get_summary_annotation(star_allele):
     """
-    Gets relevant info and summary annotation ID
-    Input: Star Allele in format i.e CYP2C19*3
-    Output: list of Dictionary of summary record.
+    Get summary annotations matching a star allele.
+
+    Parameters
+    ----------
+    star_allele : str
+        Star allele in normalized form, for example "CYP2C19*3".
+
+    Returns
+    -------
+    list of dict
+        Matching summary annotation records.
+
+    Raises
+    ------
+    csv.Error
+        If "summary_annotations.tsv" cannot be parsed.
+
     """
     try:
         # load list of dataset
@@ -41,6 +55,7 @@ def get_summary_annotation(star_allele):
 
     # list record that can have more than one haplotype
     for record in annotation_records:
+        # TSV values can contain comma-separated haplotypes, so compare each as a separate allele.
         haplotypes = [h.strip() for h in record["Variant/Haplotypes"].split(",")]
 
         # to get exact allele match
@@ -67,12 +82,25 @@ def get_summary_annotation(star_allele):
 
 def get_allele_summary(summary_annotation_list, allele_star):
     """
-    Inputs summary annotation ID into summary_ann_alleles.tsv
-    Outputs association of:
-    - star allele
-    - star allele combinations
-    - drug chemical
-    - associated function and metabolism.
+    Attach allele summary text to matching annotation records.
+
+    Parameters
+    ----------
+    summary_annotation_list : list of dict
+        Summary annotation records that require allele summary text.
+    allele_star : str
+        Star allele comparison value, including the leading asterisk.
+
+    Returns
+    -------
+    list of dict
+        Annotation records that have at least one matching allele summary.
+
+    Raises
+    ------
+    csv.Error
+        If "summary_ann_alleles.tsv" cannot be parsed.
+
     """
     # got  Copilot AI to help solve issue of output of allele_summary
     #  into Allele Matches. if more than 1 summary annotation id
@@ -108,8 +136,23 @@ def get_allele_summary(summary_annotation_list, allele_star):
 
 def search_summary_annotations(star_allele):
     """
-    Combines get_summary_annotation_list and get_allele_summary
-    cleans query and separates gene from star.
+    Search and combine summary annotations for a star allele.
+
+    Parameters
+    ----------
+    star_allele : str
+        Star allele to search, for example "CYP2C19*3".
+
+    Returns
+    -------
+    list of dict
+        Matching summary annotation records with allele summary text.
+
+    Raises
+    ------
+    ValueError
+        If `star_allele` is not in a valid gene-star allele format.
+
     """
     logger.info("Starting search for summary annotation..")
     # remove whitespaces and normalises star allele capitalisation

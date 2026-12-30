@@ -22,8 +22,25 @@ logger = logging.getLogger(__name__)
 
 def get_drug_label_information(drug_name, gene_name):
     """
-    Extract information from the ClinPGX database and outputs information
-    relevant to drug label annotation.
+    Et drug label annotations for a drug and gene.
+
+    Parameters
+    ----------
+    drug_name : str
+        Drug or chemical name.
+    gene_name : str
+        Gene name.
+
+    Returns
+    -------
+    list of dict
+        Matching drug label records with testing and prescribing guidance fields.
+
+    Raises
+    ------
+    csv.Error
+        If "drugLabels.tsv" cannot be parsed.
+
     """
     logger.info("Obtaining drug label info from drugLabels.tsv..")
     try:

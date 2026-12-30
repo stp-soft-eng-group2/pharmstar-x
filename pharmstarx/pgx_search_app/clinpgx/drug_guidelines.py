@@ -27,18 +27,36 @@ GUIDELINE_CACHE_KEY = "clinpgx:guidelines:{chemical_id}:{gene_id}"
 
 def get_guidelines(chemical_id, gene_id):
     """
-    Create a guideline list of guideline information
-    from an api GET request from ClinPGX database
-    from CPIC and DPWG guidelines
-    for drug-chemical relationship.
+    Retrieve CPIC and DPWG guidelines for a chemical-gene pair.
 
-    Results, including "no guidelines", are cached for
-    settings.CLINPGX_GUIDELINE_CACHE_TTL seconds. Failed requests still raise
-    and are not cached.
+    Parameters
+    ----------
+    chemical_id : str
+        ClinPGX chemical or drug accession identifier.
+    gene_id : str
+        ClinPGX gene accession identifier.
+
+    Returns
+    -------
+    list of dict
+        Guideline records or an empty list when no CPIC or DPWG guideline matches.
+
+    Raises
+    ------
+    requests.RequestException
+        If a guideline API request fails or returns an unsuccessful HTTP status.
+
+    Notes
+    -----
+    Results, including empty results, are cached for
+    "settings.CLINPGX_GUIDELINE_CACHE_TTL" seconds. Failed requests are not
+    cached.
+
     """
     cache_key = GUIDELINE_CACHE_KEY.format(chemical_id=chemical_id, gene_id=gene_id)
     cached = cache.get(cache_key)
     if cached is not None:
+        # Include empty cached lists so a known "no guideline" result is reused too
         logger.info("Using cached guidelines for %s and %s", chemical_id, gene_id)
         return cached
 
@@ -84,7 +102,8 @@ def get_guidelines(chemical_id, gene_id):
             )
             raise
 
-        # had ai fix an error if file returns empty url, added a loop, if not return[]
+        # had Copilot Fusion AI fix an error if file returns empty url,
+        # added a loop, if not return[]
         for record in data["data"]:
             literature_file = next(
                 (
