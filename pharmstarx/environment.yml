@@ -1,7 +1,7 @@
 # Name of the Conda environment
 name: pharmstarx
 
-channels:
+#channels:
 
 dependencies:
   # Exact Python version (good for reproducibility)

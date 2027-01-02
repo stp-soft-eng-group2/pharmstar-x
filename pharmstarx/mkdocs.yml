@@ -1,0 +1,33 @@
+site_name: Pharmstarx
+site_description: Search and validate Star Allele in PharmVar + obtain pharmacogenomics information from ClinPGX
+repo-url: https://github.com/stp-soft-eng-group2/pharmstar-x
+
+docs_dir: docs
+use_directory_urls: false
+
+theme:
+  name: mkdocs
+  palette:
+    - scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - search.suggest
+    - content.code.copy
+
+nav:
+- Home: index.md
+- Installation:
+  - User Installation: user_INSTALLATION.md
+  - Developer Installation: dev_INSTALLATION.md
+#- User Guide:
+#- Tech Manual:
