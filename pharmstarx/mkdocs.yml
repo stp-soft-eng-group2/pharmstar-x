@@ -1,6 +1,6 @@
 site_name: Pharmstarx
 site_description: Search and validate Star Allele in PharmVar + obtain pharmacogenomics information from ClinPGX
-repo-url: https://github.com/stp-soft-eng-group2/pharmstar-x
+repo_url: https://github.com/stp-soft-eng-group2/pharmstar-x
 
 docs_dir: docs
 use_directory_urls: false
