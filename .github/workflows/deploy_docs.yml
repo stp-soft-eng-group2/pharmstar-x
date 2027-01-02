@@ -4,7 +4,12 @@ name: Deploy static content to Pages
 on:
   # Runs on pushes targeting the default branch
   push:
-    branches: ["develop"]
+    branches: 
+      - main
+  pull_request:
+    branches:
+      - develop
+      - main
 
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
@@ -30,6 +35,10 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
 
     runs-on: ubuntu-latest
+    
+    defaults:
+      run:
+        working-directory: pharmstarx
 
     steps:
       - name: Checkout repository
@@ -38,13 +47,13 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.13'
 
       - name: Install MkDocs
         run: pip install mkdocs-material
 
       - name: Build documentation
-        run: mkdocs build --strict
+        run: mkdocs build --strict 
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
@@ -52,7 +61,7 @@ jobs:
       - name: Upload documentation
         uses: actions/upload-pages-artifact@v4
         with:
-          path: "./site"
+          path: "pharmstarx/site"
 
       - name: Deploy to GitHub Pages
         id: deployment
